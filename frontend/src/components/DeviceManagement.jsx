@@ -132,6 +132,13 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
   const [renameError, setRenameError] = useState('');
   const [renaming, setRenaming] = useState(false);
 
+  // Cả 2 quyền: Hẹn khung giờ đo tự động cho trạm cố định
+  const [scheduleTarget, setScheduleTarget] = useState(null);
+  const [scheduleSlots, setScheduleSlots] = useState(['08:00', '16:00']);
+  const [newSlotInput, setNewSlotInput] = useState('08:00');
+  const [scheduleError, setScheduleError] = useState('');
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
   // Admin: Bàn giao / thu hồi chủ sở hữu
   const [assignTarget, setAssignTarget] = useState(null);
   const [assignOwnerId, setAssignOwnerId] = useState('');
@@ -614,6 +621,67 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
     }
   };
 
+  const openScheduleModal = (device) => {
+    const raw = device.auto_schedule || '08:00,16:00';
+    const parsed = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => /^\d{2}:\d{2}$/.test(s));
+    setScheduleTarget(device);
+    setScheduleSlots(parsed.length > 0 ? parsed : ['08:00', '16:00']);
+    setNewSlotInput('08:00');
+    setScheduleError('');
+  };
+
+  const handleAddScheduleSlot = () => {
+    const val = String(newSlotInput || '').trim();
+    if (!/^\d{2}:\d{2}$/.test(val)) {
+      setScheduleError('Vui lòng chọn khung giờ hợp lệ (HH:MM).');
+      return;
+    }
+    if (scheduleSlots.includes(val)) {
+      setScheduleError(`Khung giờ ${val} đã có trong danh sách.`);
+      return;
+    }
+    if (scheduleSlots.length >= 8) {
+      setScheduleError('Tối đa 8 khung giờ đo tự động mỗi ngày.');
+      return;
+    }
+    setScheduleError('');
+    setScheduleSlots([...scheduleSlots, val].sort());
+  };
+
+  const handleRemoveScheduleSlot = (slot) => {
+    setScheduleSlots((prev) => prev.filter((item) => item !== slot));
+    setScheduleError('');
+  };
+
+  const handleScheduleSubmit = async (e) => {
+    e.preventDefault();
+    if (!scheduleTarget) return;
+    if (scheduleSlots.length === 0) {
+      setScheduleError('Cần ít nhất 1 khung giờ hẹn đo trong ngày.');
+      return;
+    }
+    try {
+      setSavingSchedule(true);
+      setScheduleError('');
+      const res = await axios.patch(`/api/devices/${scheduleTarget.id}/schedule`, {
+        autoSchedule: scheduleSlots.join(',')
+      });
+      if (res.data?.success) {
+        setScheduleTarget(null);
+        setActionSuccess(res.data.message);
+        await fetchAllData();
+        onDevicesChanged?.();
+      }
+    } catch (err) {
+      setScheduleError(err.response?.data?.message || 'Không thể lưu lịch hẹn giờ đo.');
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
   const handleUnclaimDevice = async (device) => {
     if (!window.confirm(`Gỡ liên kết trạm "${device.name}" (${device.device_code}) khỏi tài khoản của bạn?`)) return;
     try {
@@ -1008,6 +1076,11 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
                           {device.type === 'fixed' ? <Radio size={16} aria-hidden="true" /> : <Smartphone size={16} aria-hidden="true" />}
                           <span>{device.type === 'fixed' ? 'Cố định' : 'Cầm tay'}</span>
                         </div>
+                        {device.type === 'fixed' && (
+                          <div className="muted mono-tabular text-[11px] mt-1">
+                            Hẹn giờ: {device.auto_schedule || '08:00,16:00'}
+                          </div>
+                        )}
                       </td>
                       <td>{getStatusBadge(device)}</td>
                       <td className="whitespace-nowrap tabular-nums"><strong className="font-semibold">{device.total_readings || 0}</strong> <span className="muted">bản ghi</span></td>
@@ -1050,6 +1123,12 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
                           {!['pending_approval', 'rejected'].includes(st) && (
                             <Button variant="ghost" disabled={busyId === `dev-${device.id}`} onClick={() => openRenameModal(device)} title="Đổi tên trạm">
                               <Pencil size={15} aria-hidden="true" /> Đổi tên
+                            </Button>
+                          )}
+
+                          {device.type === 'fixed' && !['pending_approval', 'rejected'].includes(st) && (
+                            <Button variant="ghost" disabled={busyId === `dev-${device.id}`} onClick={() => openScheduleModal(device)} title="Cài đặt khung giờ đo tự động trong ngày">
+                              <Clock size={15} aria-hidden="true" /> Hẹn giờ đo
                             </Button>
                           )}
 
@@ -1474,6 +1553,81 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
             <div className="flex flex-wrap justify-end gap-3 border-t border-[#dde2d6] pt-5">
               <Button variant="secondary" onClick={() => setRenameTarget(null)}>Hủy bỏ</Button>
               <Button type="submit" busy={renaming}>{renaming ? 'Đang lưu…' : 'Lưu tên mới'}</Button>
+            </div>
+          </form>
+        )}
+      </Drawer>
+
+      {/* DRAWER HẸN KHUNG GIỜ ĐO TỰ ĐỘNG */}
+      <Drawer
+        open={Boolean(scheduleTarget)}
+        onClose={() => setScheduleTarget(null)}
+        title="Hẹn giờ đo tự động"
+        description={scheduleTarget ? `${scheduleTarget.name} · ${scheduleTarget.device_code || ''}` : ''}
+      >
+        {scheduleTarget && (
+          <form onSubmit={handleScheduleSubmit} className="form-stack">
+            {scheduleError && <Notice tone="error">{scheduleError}</Notice>}
+            <Notice tone="info">
+              Thiết bị cố định sẽ tự bật sáng đo đất &amp; lưu lên Web đúng các khung giờ đã chọn (giờ Việt Nam GMT+7), sau đó tự tắt màn hình nghỉ chờ tới khung giờ tiếp theo.
+            </Notice>
+
+            <Field label="Thêm khung giờ đo trong ngày" htmlFor="schedule-time-input">
+              <div className="flex items-center gap-2">
+                <input
+                  id="schedule-time-input"
+                  type="time"
+                  value={newSlotInput}
+                  onChange={(e) => setNewSlotInput(e.target.value)}
+                  className="flex-1"
+                />
+                <Button type="button" variant="secondary" onClick={handleAddScheduleSlot}>
+                  <Plus size={15} aria-hidden="true" /> Thêm giờ
+                </Button>
+              </div>
+            </Field>
+
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-[#526055]">Các khung giờ đã hẹn ({scheduleSlots.length}/8):</div>
+              {scheduleSlots.length === 0 ? (
+                <div className="muted text-xs italic">Chưa có khung giờ nào. Hãy chọn giờ rồi bấm "Thêm giờ".</div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {scheduleSlots.map((slot) => (
+                    <span
+                      key={slot}
+                      className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#cedfc0] bg-[#f4f8ef] px-2.5 py-1 text-sm font-semibold mono-tabular text-[#3f6044]"
+                    >
+                      <Clock size={13} aria-hidden="true" />
+                      {slot}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveScheduleSlot(slot)}
+                        className="ml-1 text-[#8b5830] hover:text-[#a14331]"
+                        aria-label={`Xóa khung giờ ${slot}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="muted">Chọn nhanh:</span>
+              <button type="button" className="text-link" onClick={() => setScheduleSlots(['08:00', '16:00'])}>
+                Sáng &amp; Chiều (08:00, 16:00)
+              </button>
+              <span>·</span>
+              <button type="button" className="text-link" onClick={() => setScheduleSlots(['06:00', '12:00', '18:00'])}>
+                3 lần/ngày (06:00, 12:00, 18:00)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 border-t border-[#dde2d6] pt-5">
+              <Button variant="secondary" onClick={() => setScheduleTarget(null)}>Hủy bỏ</Button>
+              <Button type="submit" busy={savingSchedule}>{savingSchedule ? 'Đang lưu…' : 'Lưu lịch hẹn'}</Button>
             </div>
           </form>
         )}

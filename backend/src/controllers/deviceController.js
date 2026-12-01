@@ -358,6 +358,47 @@ export class DeviceController {
   }
 
   /**
+   * GET /api/devices/config (Public cho phần cứng ESP32 qua header x-api-key)
+   */
+  async getHardwareConfig(req, res) {
+    try {
+      const rawApiKey = req.headers['x-api-key'] || req.query.apiKey;
+      const config = await deviceService.getHardwareConfig(rawApiKey);
+      return res.status(200).json({
+        success: true,
+        data: config
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 401).json({
+        success: false,
+        message: err.message
+      });
+    }
+  }
+
+  /**
+   * PATCH /api/devices/:id/schedule
+   */
+  async updateSchedule(req, res) {
+    try {
+      const { id } = req.params;
+      const { autoSchedule } = req.body || {};
+      const updated = await deviceService.updateDeviceSchedule(Number(id), autoSchedule, req.user);
+
+      return res.status(200).json({
+        success: true,
+        message: `Đã cập nhật lịch đo tự động (${updated.auto_schedule})! Phần cứng sẽ tự đồng bộ.`,
+        data: updated
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({
+        success: false,
+        message: err.message
+      });
+    }
+  }
+
+  /**
    * POST /api/devices/:id/regenerate-key (Admin only)
    */
   async regenerateKey(req, res) {

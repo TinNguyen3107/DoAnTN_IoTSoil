@@ -5,8 +5,9 @@ import { authenticateToken, requireAdmin } from '../middlewares/authMiddleware.j
 const router = Router();
 const controller = new DeviceController();
 
-// Cổng ghép nối tự động cho phần cứng ESP32 / Simulator (không yêu cầu JWT, chỉ mở khi Nông dân nhập đúng Mã kích hoạt)
+// Cổng ghép nối tự động & đồng bộ lịch hẹn cho phần cứng ESP32 (không yêu cầu JWT)
 router.post('/pair', (req, res) => controller.pair(req, res));
+router.get('/config', (req, res) => controller.getHardwareConfig(req, res));
 
 router.use(authenticateToken);
 
@@ -25,6 +26,7 @@ router.post('/:id/activate', (req, res) => controller.activate(req, res));
 router.post('/:id/reopen-pairing', (req, res) => controller.reopenPairing(req, res));
 router.post('/:id/unclaim', (req, res) => controller.unclaim(req, res));
 router.patch('/:id/rename', (req, res) => controller.rename(req, res));
+router.patch('/:id/schedule', (req, res) => controller.updateSchedule(req, res));
 router.patch('/:id/status', (req, res) => controller.toggleStatus(req, res));
 
 // Quyền quản trị viên / kỹ thuật viên phần cứng

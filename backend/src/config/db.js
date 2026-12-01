@@ -65,6 +65,11 @@ export const ensureDeviceProvisioningSchema = async () => {
       `ALTER TABLE devices ADD COLUMN claimed_at DATETIME NULL AFTER last_online`
     );
   }
+  if (!existingCols.has('auto_schedule')) {
+    await pool.query(
+      `ALTER TABLE devices ADD COLUMN auto_schedule VARCHAR(120) NULL DEFAULT '08:00,16:00' AFTER claimed_at`
+    );
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS device_requests (

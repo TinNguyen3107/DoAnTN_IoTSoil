@@ -471,6 +471,7 @@ export class DeviceService {
       deviceCode: device.device_code,
       deviceName: device.name,
       deviceType: device.type,
+      autoSchedule: device.auto_schedule || '08:00,16:00',
       hardwareMac: normalizedMac,
       apiKey: rawKey
     };
@@ -743,6 +744,89 @@ export class DeviceService {
 
     await this.deviceRepo.renameDevice({ id: deviceId, name: trimmed });
     return await this.deviceRepo.findPublicById(deviceId, currentUser?.role === 'admin');
+  }
+
+  /**
+   * Chuẩn hóa danh sách khung giờ đo tự động (VD: "08:00,16:00", tối đa 8 khung giờ/ngày)
+   */
+  normalizeAutoSchedule(rawInput) {
+    const list = Array.isArray(rawInput)
+      ? rawInput
+      : String(rawInput || '').split(/[,;\s]+/);
+
+    const unique = new Set();
+    for (const item of list) {
+      const s = String(item || '').trim();
+      if (!s) continue;
+      const m = s.match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) {
+        const err = new Error(`Khung giờ "${s}" không hợp lệ. Vui lòng nhập theo định dạng HH:MM (VD: 08:00, 16:00).`);
+        err.statusCode = 400;
+        throw err;
+      }
+      const hh = Number(m[1]);
+      const mm = Number(m[2]);
+      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+        const err = new Error(`Khung giờ "${s}" nằm ngoài phạm vi 00:00 – 23:59.`);
+        err.statusCode = 400;
+        throw err;
+      }
+      unique.add(`${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+    }
+
+    if (unique.size === 0) {
+      const err = new Error('Vui lòng cấu hình ít nhất 1 khung giờ đo tự động (VD: 08:00, 16:00).');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (unique.size > 8) {
+      const err = new Error('Mỗi trạm chỉ hỗ trợ tối đa 8 khung giờ hẹn đo trong ngày.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    return Array.from(unique).sort().join(',');
+  }
+
+  /**
+   * Cập nhật lịch hẹn giờ đo tự động cho trạm cố định
+   */
+  async updateDeviceSchedule(deviceId, autoSchedule, currentUser) {
+    await this.assertDeviceAccess(deviceId, currentUser);
+    const normalized = this.normalizeAutoSchedule(autoSchedule);
+    await this.deviceRepo.updateSchedule({ id: deviceId, autoSchedule: normalized });
+    return await this.deviceRepo.findPublicById(deviceId, currentUser?.role === 'admin');
+  }
+
+  /**
+   * Phần cứng ESP32 gọi định kỳ (qua x-api-key) để đồng bộ chế độ & khung giờ hẹn đo
+   */
+  async getHardwareConfig(rawApiKey) {
+    if (!rawApiKey || typeof rawApiKey !== 'string') {
+      const err = new Error('Thiếu khóa định danh API Key (Header "x-api-key").');
+      err.statusCode = 401;
+      throw err;
+    }
+    const keyHash = crypto.createHash('sha256').update(rawApiKey.trim()).digest('hex');
+    const device = await this.deviceRepo.findByApiKeyHash(keyHash);
+    if (!device) {
+      const err = new Error('API Key không hợp lệ hoặc thiết bị không tồn tại.');
+      err.statusCode = 401;
+      throw err;
+    }
+    if (device.provisioning_status && device.provisioning_status !== 'active') {
+      const err = new Error('Thiết bị chưa hoàn tất kích hoạt.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    return {
+      deviceId: device.id,
+      deviceName: device.name,
+      deviceType: device.type,
+      autoSchedule: device.auto_schedule || '08:00,16:00',
+      isActive: Boolean(device.is_active)
+    };
   }
 
   /**

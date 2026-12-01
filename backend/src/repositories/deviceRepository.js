@@ -49,7 +49,7 @@ export class DeviceRepository {
     let sql = `
       SELECT d.id, d.name, d.type, d.device_code, d.hardware_mac, d.owner_id,
              d.provisioning_status, d.pairing_expires_at, d.is_active,
-             d.last_online, d.claimed_at, d.created_at,
+             d.last_online, d.claimed_at, d.auto_schedule, d.created_at,
              u.full_name as owner_name,
              (SELECT COUNT(*) FROM readings r WHERE r.device_id = d.id) as total_readings,
              (SELECT COUNT(*) FROM device_requests dr WHERE dr.device_id = d.id AND dr.status = 'pending') as pending_requests_count
@@ -79,7 +79,7 @@ export class DeviceRepository {
     const [rows] = await pool.query(
       `SELECT d.id, d.name, d.type, d.device_code, d.hardware_mac, d.owner_id,
               d.provisioning_status, d.pairing_expires_at, d.is_active,
-              d.last_online, d.claimed_at, d.created_at,
+              d.last_online, d.claimed_at, d.auto_schedule, d.created_at,
               u.full_name as owner_name,
               (SELECT COUNT(*) FROM readings r WHERE r.device_id = d.id) as total_readings,
               (SELECT COUNT(*) FROM device_requests dr WHERE dr.device_id = d.id AND dr.status = 'pending') as pending_requests_count
@@ -391,6 +391,22 @@ export class DeviceRepository {
            claimed_at = COALESCE(claimed_at, NOW())
        WHERE id = ? AND provisioning_status = 'pairing_open'`,
       [apiKeyHash, deviceId]
+    );
+    return result.affectedRows > 0;
+  }
+
+  async findByApiKeyHash(apiKeyHash) {
+    const [rows] = await pool.query(
+      `SELECT * FROM devices WHERE api_key_hash = ? LIMIT 1`,
+      [apiKeyHash]
+    );
+    return rows[0] || null;
+  }
+
+  async updateSchedule({ id, autoSchedule }) {
+    const [result] = await pool.query(
+      `UPDATE devices SET auto_schedule = ? WHERE id = ?`,
+      [autoSchedule, id]
     );
     return result.affectedRows > 0;
   }

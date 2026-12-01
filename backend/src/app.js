@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { ensureDeviceProvisioningSchema } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import deviceRoutes from './routes/deviceRoutes.js';
 import readingRoutes from './routes/readingRoutes.js';
@@ -18,6 +19,23 @@ const app = express();
 // Middlewares
 app.use(cors());
 app.use(express.json());
+
+// Đảm bảo schema DB (gồm auto_schedule) được tự động khởi tạo 1 lần trên Vercel Serverless
+let schemaReadyPromise = null;
+app.use(async (req, res, next) => {
+  try {
+    if (!schemaReadyPromise) {
+      schemaReadyPromise = ensureDeviceProvisioningSchema().catch((err) => {
+        schemaReadyPromise = null;
+        throw err;
+      });
+    }
+    await schemaReadyPromise;
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Routes
 app.use('/api/auth', authRoutes);

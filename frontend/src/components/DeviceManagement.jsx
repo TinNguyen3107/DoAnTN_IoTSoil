@@ -63,6 +63,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [reqName, setReqName] = useState('');
   const [reqType, setReqType] = useState('handheld');
+  const [reqSensorProfile, setReqSensorProfile] = useState('npk_7in1');
   const [reqMac, setReqMac] = useState('');
   const [reqReason, setReqReason] = useState('');
   const [reqError, setReqError] = useState('');
@@ -111,6 +112,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createType, setCreateType] = useState('fixed');
+  const [createSensorProfile, setCreateSensorProfile] = useState('npk_7in1');
   const [createMac, setCreateMac] = useState('');
   const [createOwnerId, setCreateOwnerId] = useState('');
   const [createError, setCreateError] = useState('');
@@ -222,6 +224,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
       const res = await axios.post('/api/devices/request', {
         name: reqName.trim(),
         type: reqType,
+        sensorProfile: reqSensorProfile,
         hardwareMac: reqMac.trim(),
         reason: reqReason.trim()
       });
@@ -230,6 +233,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
         setShowRequestModal(false);
         setReqName('');
         setReqType('handheld');
+        setReqSensorProfile('npk_7in1');
         setReqMac('');
         setReqReason('');
         setActionSuccess(res.data.message);
@@ -486,6 +490,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
       const res = await axios.post('/api/devices', {
         name: createName.trim(),
         type: createType,
+        sensorProfile: createSensorProfile,
         hardwareMac: createMac.trim(),
         ownerId: createOwnerId === '' ? null : Number(createOwnerId)
       });
@@ -495,6 +500,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
         setShowCreateModal(false);
         setCreateName('');
         setCreateType('fixed');
+        setCreateSensorProfile('npk_7in1');
         setCreateMac('');
         setCreateOwnerId('');
         setCredentialInfo({
@@ -1076,8 +1082,11 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
                           {device.type === 'fixed' ? <Radio size={16} aria-hidden="true" /> : <Smartphone size={16} aria-hidden="true" />}
                           <span>{device.type === 'fixed' ? 'Cố định' : 'Cầm tay'}</span>
                         </div>
+                        <div className="muted text-[11px] mt-0.5">
+                          {device.sensor_profile === 'moisture_only' ? 'Độ ẩm đất (1 thông số)' : 'NPK 8-in-1 (7 thông số)'}
+                        </div>
                         {device.type === 'fixed' && (
-                          <div className="muted mono-tabular text-[11px] mt-1">
+                          <div className="muted mono-tabular text-[11px] mt-0.5">
                             Hẹn giờ: {device.auto_schedule || '08:00,16:00'}
                           </div>
                         )}
@@ -1216,6 +1225,13 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
               <span><span className="flex items-center gap-2 font-semibold"><Radio size={16} /> Trạm cố định</span><span className="muted mt-0.5 block text-xs">Đo tự động định kỳ theo lịch NTP tại một vị trí cố định.</span></span>
             </label>
           </fieldset>
+
+          <Field label="Loại cảm biến gắn trên mạch *" htmlFor="req-sensor-profile">
+            <select id="req-sensor-profile" value={reqSensorProfile} onChange={(e) => setReqSensorProfile(e.target.value)}>
+              <option value="npk_7in1">Cảm biến đa năng NPK 8-in-1 (Đo 7 thông số: N, P, K, pH, EC, Nhiệt, Ẩm)</option>
+              <option value="moisture_only">Cảm biến Độ ẩm đất Analog (Chỉ đo 1 thông số: Độ ẩm %)</option>
+            </select>
+          </Field>
 
           <Field
             label="Mã phần cứng / MAC ESP32 *"
@@ -1503,6 +1519,12 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
               <span><span className="flex items-center gap-2 font-semibold"><Smartphone size={16} /> Thiết bị cầm tay</span><span className="muted mt-0.5 block text-xs">Đo thủ công bằng nút bấm trên máy.</span></span>
             </label>
           </fieldset>
+          <Field label="Loại cảm biến gắn trên mạch *" htmlFor="create-sensor-profile">
+            <select id="create-sensor-profile" value={createSensorProfile} onChange={(e) => setCreateSensorProfile(e.target.value)}>
+              <option value="npk_7in1">Cảm biến đa năng NPK 8-in-1 (Đo 7 thông số)</option>
+              <option value="moisture_only">Cảm biến Độ ẩm đất Analog (Chỉ đo 1 thông số)</option>
+            </select>
+          </Field>
           <Field label="Mã phần cứng MAC (tùy chọn)" htmlFor="device-mac-init" hint="Có thể để trống nếu nạp API Key thủ công vào firmware.">
             <input id="device-mac-init" type="text" value={createMac} onChange={(e) => setCreateMac(e.target.value.toUpperCase())} placeholder="VD: A4:CF:12:88:9B:01" className="mono-tabular uppercase" />
           </Field>

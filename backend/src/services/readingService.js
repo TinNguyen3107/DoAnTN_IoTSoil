@@ -131,6 +131,12 @@ export class ReadingService {
     await this.readingRepo.updateDeviceLastOnline(device.id, mysqlDateTime);
 
     // 8. TỰ ĐỘNG QUÉT DẢI NGƯỠNG AN TOÀN VÀ SINH CẢNH BÁO (Hình 3.7.2 Step 8)
+    // Nếu là trạm chỉ đo Độ ẩm đất (moisture_only), chỉ quét ngưỡng moisture (bỏ qua 6 thông số = 0)
+    const resolvedSensorProfile =
+      device.sensor_profile === 'moisture_only' || payload?.sensorProfile === 'moisture_only'
+        ? 'moisture_only'
+        : 'npk_7in1';
+
     const generatedAlerts = await this.alertService.evaluateReadingAndCreateAlerts({
       readingId,
       deviceId: device.id,
@@ -143,7 +149,8 @@ export class ReadingService {
         temperature: numTemp,
         moisture: numMoist
       },
-      ownerId: device.owner_id || 1
+      ownerId: device.owner_id || 1,
+      sensorProfile: resolvedSensorProfile
     });
 
     return {
@@ -151,6 +158,7 @@ export class ReadingService {
       deviceId: device.id,
       deviceName: device.name,
       deviceType: device.type,
+      sensorProfile: resolvedSensorProfile,
       mode: resolvedMode,
       measuredAt: mysqlDateTime,
       values: {

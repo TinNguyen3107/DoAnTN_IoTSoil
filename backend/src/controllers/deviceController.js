@@ -52,10 +52,11 @@ export class DeviceController {
    */
   async requestProvisioning(req, res) {
     try {
-      const { name, type, hardwareMac, reason } = req.body || {};
+      const { name, type, sensorProfile, hardwareMac, reason } = req.body || {};
       const result = await deviceService.requestDeviceProvisioning({
         name,
         type,
+        sensorProfile,
         hardwareMac,
         reason,
         currentUser: req.user
@@ -241,7 +242,7 @@ export class DeviceController {
    */
   async create(req, res) {
     try {
-      const { name, type, ownerId, hardwareMac } = req.body || {};
+      const { name, type, sensorProfile, ownerId, hardwareMac } = req.body || {};
       const resolvedOwnerId = ownerId === null || ownerId === undefined || ownerId === ''
         ? null
         : Number(ownerId);
@@ -249,6 +250,7 @@ export class DeviceController {
       const result = await deviceService.registerDevice({
         name,
         type,
+        sensorProfile,
         ownerId: resolvedOwnerId,
         hardwareMac
       });

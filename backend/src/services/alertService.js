@@ -56,12 +56,14 @@ export class AlertService {
   /**
    * Tự động quét số đo đối chiếu dải ngưỡng an toàn và tạo cảnh báo (Hình 3.7.2 Step 8)
    */
-  async evaluateReadingAndCreateAlerts({ readingId, deviceId, values, ownerId = 1 }) {
+  async evaluateReadingAndCreateAlerts({ readingId, deviceId, values, ownerId = 1, sensorProfile = 'npk_7in1' }) {
     const activeThresholds = await this.thresholdRepo.findAll(ownerId);
     const generatedAlerts = [];
 
     for (const th of activeThresholds) {
       const param = th.parameter;
+      // Trạm chuyên đo Độ ẩm đất (1 thông số): chỉ quét ngưỡng độ ẩm, không báo giả 6 chỉ số NPK/pH/EC/Nhiệt
+      if (sensorProfile === 'moisture_only' && param !== 'moisture') continue;
       const val = parseFloat(values[param]);
       if (isNaN(val)) continue;
 

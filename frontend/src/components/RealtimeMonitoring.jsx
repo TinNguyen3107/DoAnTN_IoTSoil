@@ -56,6 +56,7 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
 
   activeDeviceRef.current = selectedDeviceId;
   const selectedDevice = devices.find(d => String(d.id) === String(selectedDeviceId)) || null;
+  const isMoistureOnly = selectedDevice?.sensor_profile === 'moisture_only';
 
   const fetchThresholds = async () => {
     try {
@@ -138,10 +139,34 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
 
   const getSoilEvaluation = (r) => {
     if (!r) return null;
+    const moisture = hasMetric(r.moisture) ? Number(r.moisture) : null;
+
+    if (isMoistureOnly) {
+      if (moisture === null) return null;
+      if (moisture < limits.moisture.low) {
+        return {
+          status: 'Đất Đang Khô Hạn',
+          desc: `Độ ẩm đất đạt ${moisture}% (< ${limits.moisture.low}%). Cần tưới nước bổ sung để giữ ẩm cho tầng rễ.`,
+          level: moisture < limits.moisture.low * 0.6 ? 'danger' : 'warning'
+        };
+      }
+      if (moisture > limits.moisture.high) {
+        return {
+          status: 'Đất Có Nguy Cơ Úng Nước',
+          desc: `Độ ẩm đất đạt ${moisture}% (> ${limits.moisture.high}%). Cần kiểm tra thoát nước tránh thối rễ.`,
+          level: moisture > 90 ? 'danger' : 'warning'
+        };
+      }
+      return {
+        status: 'Độ Ẩm Đất Đạt Ngưỡng An Toàn',
+        desc: `Độ ẩm tầng canh tác đạt ${moisture}%, nằm trong dải tối ưu ${limits.moisture.low}% – ${limits.moisture.high}%.`,
+        level: 'optimal'
+      };
+    }
+
     const ph = Number(r.ph);
     const ec = Number(r.ec);
     const n = Number(r.n);
-    const moisture = hasMetric(r.moisture) ? Number(r.moisture) : null;
 
     let status = 'Đất Đạt Ngưỡng An Toàn';
     let desc = 'Các chỉ số trọng yếu (pH, EC, N) đang nằm trong dải ngưỡng cấu hình.';
@@ -181,7 +206,9 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
   };
 
   const evalResult = getSoilEvaluation(reading);
-  const canEvaluate = reading && [reading.ph, reading.ec, reading.n].every(hasMetric);
+  const canEvaluate = isMoistureOnly
+    ? Boolean(reading && hasMetric(reading.moisture))
+    : Boolean(reading && [reading.ph, reading.ec, reading.n].every(hasMetric));
   const nutrients = [
     { key: 'n', symbol: 'N', label: 'Đạm tổng số', min: limits.n.low, max: limits.n.high, scaleMax: Math.max(200, Math.ceil(limits.n.high * 1.25)) },
     { key: 'p', symbol: 'P', label: 'Lân dễ tiêu', min: limits.p.low, max: limits.p.high, scaleMax: Math.max(100, Math.ceil(limits.p.high * 1.25)) },
@@ -225,12 +252,13 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
         <Field label="Trạm đang theo dõi" htmlFor="monitoring-device" className="min-w-0 lg:w-96 lg:max-w-full">
           <select id="monitoring-device" value={selectedDeviceId} onChange={e => setSelectedDeviceId(e.target.value)} disabled={devices.length === 0} className="w-full min-w-0 max-w-full">
             {devices.length === 0 ? <option value="">Chưa có trạm đo nào</option> : devices.map(d => (
-              <option key={d.id} value={d.id}>{d.device_code || `#${String(d.id).padStart(3, '0')}`} — {d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'})</option>
+              <option key={d.id} value={d.id}>{d.device_code || `#${String(d.id).padStart(3, '0')}`} — {d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7-in-1'})</option>
             ))}
           </select>
         </Field>
         {selectedDevice && <div className="flex min-w-0 flex-wrap items-center gap-3 pb-1">
           <Badge>{selectedDevice.type === 'fixed' ? <Radio size={14} aria-hidden="true" /> : <Smartphone size={14} aria-hidden="true" />}{selectedDevice.type === 'fixed' ? 'Trạm cố định' : 'Thiết bị cầm tay'}</Badge>
+          <Badge tone={isMoistureOnly ? 'neutral' : 'success'}>{isMoistureOnly ? 'Chỉ đo Độ ẩm (1 thông số)' : 'NPK 8-in-1 (7 thông số)'}</Badge>
           <Badge tone={selectedDevice.is_active ? 'success' : 'neutral'}>{selectedDevice.is_active ? 'Đã bật nhận dữ liệu' : 'Đã tắt nhận dữ liệu'}</Badge>
         </div>}
         <Button variant="secondary" onClick={() => { fetchLatestReading(selectedDeviceId); fetchThresholds(); }} busy={loading} disabled={!selectedDeviceId}>
@@ -279,62 +307,83 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
                 <span>{measuredMode} · Bản ghi #{reading.id ?? '—'}</span>
               </div>
 
-              <section aria-label="Chỉ số môi trường đất" className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <article className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-6">
-                  <h2 className="font-[Cambria,Georgia,serif] text-2xl">pH đất</h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <p className="break-all font-[Cambria,Georgia,serif] text-7xl leading-tight tabular-nums">{metricValue(reading.ph)}</p>
-                    <Badge tone={!hasMetric(reading.ph) ? 'neutral' : reading.ph >= limits.ph.low && reading.ph <= limits.ph.high ? 'success' : 'warning'}>
-                      {!hasMetric(reading.ph) ? 'Chưa có số đo' : reading.ph < limits.ph.low ? 'Đất chua / phèn' : reading.ph > limits.ph.high ? 'Đất kiềm' : 'Trung tính'}
-                    </Badge>
-                  </div>
-                  <MetricRail label="Độ chua pH" value={reading.ph} referenceMin={limits.ph.low} referenceMax={limits.ph.high} scaleMax={14} warning={hasMetric(reading.ph) && (reading.ph < limits.ph.low || reading.ph > limits.ph.high)} />
-                  <p className="mt-3 text-xs text-[var(--muted)]">{thresholdLabel}: {limits.ph.low} – {limits.ph.high}</p>
-                </article>
-
-                <div className="panel grid min-w-0 grid-cols-1 divide-y divide-[var(--line)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  {[
-                    { key: 'moisture', label: 'Độ ẩm đất', unit: '%', reference: `${limits.moisture.low} – ${limits.moisture.high}`, icon: Droplets },
-                    { key: 'temperature', label: 'Nhiệt độ tầng rễ', unit: '°C', reference: `${limits.temperature.low} – ${limits.temperature.high}`, icon: Thermometer },
-                    { key: 'ec', label: 'Độ dẫn điện EC', unit: 'µS/cm', reference: `${limits.ec.low} – ${limits.ec.high}`, icon: Activity },
-                  ].map(({ key, label, unit, reference, icon: Icon }) => {
-                    const statusInfo = getEnvStatus(key, reading[key]);
-                    return (
-                      <article key={key} className="flex min-w-0 flex-col px-5 py-6">
-                        <h2 className="font-[Cambria,Georgia,serif] text-xl">{label}</h2>
-                        <p className="my-3 flex flex-wrap items-baseline gap-x-2 font-[Cambria,Georgia,serif]"><span className="break-all text-4xl tabular-nums">{metricValue(reading[key])}</span><span className="text-lg">{unit}</span></p>
-                        <div className="mb-4 flex items-start gap-2 text-xs"><Icon size={16} className={`shrink-0 ${statusInfo.warn ? 'text-[var(--clay)]' : 'text-[var(--green)]'}`} aria-hidden="true" />
-                          <span className={statusInfo.warn ? 'text-[var(--clay)]' : hasMetric(reading[key]) ? 'text-[var(--green)]' : 'text-[var(--muted)]'}>{statusInfo.text}</span>
-                        </div>
-                        <p className="mt-auto text-xs leading-relaxed text-[var(--muted)]">{thresholdLabel}<br /><span className="text-[var(--ink)]">{reference} {unit}</span></p>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section aria-labelledby="soil-nutrients">
-                <div className="section-head flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] pb-3">
-                  <h2 id="soil-nutrients" className="font-[Cambria,Georgia,serif] text-2xl">Dinh dưỡng trong đất</h2>
-                  <p className="text-xs text-[var(--muted)]">Chỉ số NPK mang tính tham khảo</p>
-                </div>
-                <div className="grid min-w-0 grid-cols-1 divide-y divide-[var(--line)] md:grid-cols-3 md:divide-x md:divide-y-0">
-                  {nutrients.map(({ key, symbol, label, min, max, scaleMax }) => {
-                    const value = reading[key];
-                    const available = hasMetric(value);
-                    const withinRange = available && value >= min && value <= max;
-                    return <article key={key} className="min-w-0 px-5 py-5">
-                      <h3 className="font-[Cambria,Georgia,serif] text-lg">{symbol} / {label}</h3>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex flex-wrap items-baseline gap-2 font-[Cambria,Georgia,serif]"><span className="break-all text-4xl tabular-nums">{metricValue(value)}</span><span>mg/kg</span></p>
-                        <Badge tone={!available ? 'neutral' : withinRange ? 'success' : 'warning'}>{!available ? 'Chưa có số đo' : withinRange ? 'Đầy đủ' : value < min ? 'Thiếu hụt' : 'Dư thừa'}</Badge>
+              {isMoistureOnly ? (
+                <section aria-label="Chỉ số độ ẩm đất" className="space-y-4">
+                  <article className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="font-[Cambria,Georgia,serif] text-2xl flex items-center gap-2"><Droplets size={22} className="text-[var(--green)]" aria-hidden="true" /> Độ ẩm đất (Trạm 1 thông số)</h2>
+                      <Badge tone={!hasMetric(reading.moisture) ? 'neutral' : reading.moisture >= limits.moisture.low && reading.moisture <= limits.moisture.high ? 'success' : 'warning'}>
+                        {getEnvStatus('moisture', reading.moisture).text}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+                      <p className="break-all font-[Cambria,Georgia,serif] text-7xl leading-tight tabular-nums">{metricValue(reading.moisture)}</p>
+                      <span className="font-[Cambria,Georgia,serif] text-3xl text-[var(--muted)]">%</span>
+                    </div>
+                    <MetricRail label="Độ ẩm đất (%)" value={reading.moisture} referenceMin={limits.moisture.low} referenceMax={limits.moisture.high} scaleMax={100} warning={hasMetric(reading.moisture) && (reading.moisture < limits.moisture.low || reading.moisture > limits.moisture.high)} />
+                    <p className="mt-3 text-xs text-[var(--muted)]">{thresholdLabel}: {limits.moisture.low}% – {limits.moisture.high}% · Trạm phụ này chỉ gắn cảm biến Độ ẩm đất Analog nên hệ thống tự động ẩn 6 chỉ số NPK/pH/EC/Nhiệt độ và chỉ quét cảnh báo theo Độ ẩm.</p>
+                  </article>
+                </section>
+              ) : (
+                <>
+                  <section aria-label="Chỉ số môi trường đất" className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                    <article className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-6">
+                      <h2 className="font-[Cambria,Georgia,serif] text-2xl">pH đất</h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <p className="break-all font-[Cambria,Georgia,serif] text-7xl leading-tight tabular-nums">{metricValue(reading.ph)}</p>
+                        <Badge tone={!hasMetric(reading.ph) ? 'neutral' : reading.ph >= limits.ph.low && reading.ph <= limits.ph.high ? 'success' : 'warning'}>
+                          {!hasMetric(reading.ph) ? 'Chưa có số đo' : reading.ph < limits.ph.low ? 'Đất chua / phèn' : reading.ph > limits.ph.high ? 'Đất kiềm' : 'Trung tính'}
+                        </Badge>
                       </div>
-                      <MetricRail label={`${label} (${symbol}), mg/kg`} value={value} referenceMin={min} referenceMax={max} scaleMax={scaleMax} warning={available && !withinRange} />
-                      <p className="mt-2 text-xs text-[var(--muted)]">{thresholdLabel}: {min} – {max} mg/kg</p>
-                    </article>;
-                  })}
-                </div>
-              </section>
+                      <MetricRail label="Độ chua pH" value={reading.ph} referenceMin={limits.ph.low} referenceMax={limits.ph.high} scaleMax={14} warning={hasMetric(reading.ph) && (reading.ph < limits.ph.low || reading.ph > limits.ph.high)} />
+                      <p className="mt-3 text-xs text-[var(--muted)]">{thresholdLabel}: {limits.ph.low} – {limits.ph.high}</p>
+                    </article>
+
+                    <div className="panel grid min-w-0 grid-cols-1 divide-y divide-[var(--line)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                      {[
+                        { key: 'moisture', label: 'Độ ẩm đất', unit: '%', reference: `${limits.moisture.low} – ${limits.moisture.high}`, icon: Droplets },
+                        { key: 'temperature', label: 'Nhiệt độ tầng rễ', unit: '°C', reference: `${limits.temperature.low} – ${limits.temperature.high}`, icon: Thermometer },
+                        { key: 'ec', label: 'Độ dẫn điện EC', unit: 'µS/cm', reference: `${limits.ec.low} – ${limits.ec.high}`, icon: Activity },
+                      ].map(({ key, label, unit, reference, icon: Icon }) => {
+                        const statusInfo = getEnvStatus(key, reading[key]);
+                        return (
+                          <article key={key} className="flex min-w-0 flex-col px-5 py-6">
+                            <h2 className="font-[Cambria,Georgia,serif] text-xl">{label}</h2>
+                            <p className="my-3 flex flex-wrap items-baseline gap-x-2 font-[Cambria,Georgia,serif]"><span className="break-all text-4xl tabular-nums">{metricValue(reading[key])}</span><span className="text-lg">{unit}</span></p>
+                            <div className="mb-4 flex items-start gap-2 text-xs"><Icon size={16} className={`shrink-0 ${statusInfo.warn ? 'text-[var(--clay)]' : 'text-[var(--green)]'}`} aria-hidden="true" />
+                              <span className={statusInfo.warn ? 'text-[var(--clay)]' : hasMetric(reading[key]) ? 'text-[var(--green)]' : 'text-[var(--muted)]'}>{statusInfo.text}</span>
+                            </div>
+                            <p className="mt-auto text-xs leading-relaxed text-[var(--muted)]">{thresholdLabel}<br /><span className="text-[var(--ink)]">{reference} {unit}</span></p>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  <section aria-labelledby="soil-nutrients">
+                    <div className="section-head flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] pb-3">
+                      <h2 id="soil-nutrients" className="font-[Cambria,Georgia,serif] text-2xl">Dinh dưỡng trong đất</h2>
+                      <p className="text-xs text-[var(--muted)]">Chỉ số NPK mang tính tham khảo</p>
+                    </div>
+                    <div className="grid min-w-0 grid-cols-1 divide-y divide-[var(--line)] md:grid-cols-3 md:divide-x md:divide-y-0">
+                      {nutrients.map(({ key, symbol, label, min, max, scaleMax }) => {
+                        const value = reading[key];
+                        const available = hasMetric(value);
+                        const withinRange = available && value >= min && value <= max;
+                        return <article key={key} className="min-w-0 px-5 py-5">
+                          <h3 className="font-[Cambria,Georgia,serif] text-lg">{symbol} / {label}</h3>
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex flex-wrap items-baseline gap-2 font-[Cambria,Georgia,serif]"><span className="break-all text-4xl tabular-nums">{metricValue(value)}</span><span>mg/kg</span></p>
+                            <Badge tone={!available ? 'neutral' : withinRange ? 'success' : 'warning'}>{!available ? 'Chưa có số đo' : withinRange ? 'Đầy đủ' : value < min ? 'Thiếu hụt' : 'Dư thừa'}</Badge>
+                          </div>
+                          <MetricRail label={`${label} (${symbol}), mg/kg`} value={value} referenceMin={min} referenceMax={max} scaleMax={scaleMax} warning={available && !withinRange} />
+                          <p className="mt-2 text-xs text-[var(--muted)]">{thresholdLabel}: {min} – {max} mg/kg</p>
+                        </article>;
+                      })}
+                    </div>
+                  </section>
+                </>
+              )}
 
               <div className="split-layout min-w-0">
                 <section className="panel min-w-0 space-y-4 p-5 sm:p-6" aria-labelledby="soil-evaluation">

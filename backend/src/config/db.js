@@ -70,6 +70,11 @@ export const ensureDeviceProvisioningSchema = async () => {
       `ALTER TABLE devices ADD COLUMN auto_schedule VARCHAR(120) NULL DEFAULT '08:00,16:00' AFTER claimed_at`
     );
   }
+  if (!existingCols.has('sensor_profile')) {
+    await pool.query(
+      `ALTER TABLE devices ADD COLUMN sensor_profile ENUM('npk_7in1', 'moisture_only') NOT NULL DEFAULT 'npk_7in1' AFTER type`
+    );
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS device_requests (

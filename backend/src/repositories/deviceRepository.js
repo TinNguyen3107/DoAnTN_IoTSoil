@@ -7,6 +7,7 @@ export class DeviceRepository {
   async create({
     name,
     type,
+    sensorProfile = 'npk_7in1',
     deviceCode,
     hardwareMac = null,
     apiKeyHash,
@@ -19,11 +20,12 @@ export class DeviceRepository {
   }) {
     const [result] = await pool.query(
       `INSERT INTO devices
-        (name, type, device_code, hardware_mac, api_key_hash, owner_id, claim_pin, provisioning_status, activation_code, pairing_expires_at, is_active, claimed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        (name, type, sensor_profile, device_code, hardware_mac, api_key_hash, owner_id, claim_pin, provisioning_status, activation_code, pairing_expires_at, is_active, claimed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
       [
         name,
         type,
+        sensorProfile,
         deviceCode,
         hardwareMac,
         apiKeyHash,
@@ -47,7 +49,7 @@ export class DeviceRepository {
       : '';
 
     let sql = `
-      SELECT d.id, d.name, d.type, d.device_code, d.hardware_mac, d.owner_id,
+      SELECT d.id, d.name, d.type, d.sensor_profile, d.device_code, d.hardware_mac, d.owner_id,
              d.provisioning_status, d.pairing_expires_at, d.is_active,
              d.last_online, d.claimed_at, d.auto_schedule, d.created_at,
              u.full_name as owner_name,
@@ -77,7 +79,7 @@ export class DeviceRepository {
       : '';
 
     const [rows] = await pool.query(
-      `SELECT d.id, d.name, d.type, d.device_code, d.hardware_mac, d.owner_id,
+      `SELECT d.id, d.name, d.type, d.sensor_profile, d.device_code, d.hardware_mac, d.owner_id,
               d.provisioning_status, d.pairing_expires_at, d.is_active,
               d.last_online, d.claimed_at, d.auto_schedule, d.created_at,
               u.full_name as owner_name,
@@ -255,7 +257,7 @@ export class DeviceRepository {
              dr.requested_name, dr.device_type, dr.reason, dr.status,
              dr.activation_code, dr.admin_note, dr.resolved_at, dr.created_at,
              u.full_name as requester_name, u.email as requester_email,
-             d.name as device_name, d.device_code, d.provisioning_status as device_provisioning_status
+             d.name as device_name, d.device_code, d.sensor_profile, d.provisioning_status as device_provisioning_status
       FROM device_requests dr
       JOIN users u ON dr.user_id = u.id
       LEFT JOIN devices d ON dr.device_id = d.id

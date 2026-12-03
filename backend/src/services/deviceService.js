@@ -96,7 +96,7 @@ export class DeviceService {
   /**
    * Bước 2: Nông dân tạo trạm thủ công kèm Mã máy (MAC) và gửi yêu cầu Admin duyệt
    */
-  async requestDeviceProvisioning({ name, type, hardwareMac, reason = '', currentUser }) {
+  async requestDeviceProvisioning({ name, type, sensorProfile = 'npk_7in1', hardwareMac, reason = '', currentUser }) {
     const trimmedName = String(name || '').trim();
     if (!trimmedName) {
       const err = new Error('Tên trạm đo / khu vườn không được để trống.');
@@ -113,6 +113,7 @@ export class DeviceService {
       err.statusCode = 400;
       throw err;
     }
+    const resolvedSensorProfile = sensorProfile === 'moisture_only' ? 'moisture_only' : 'npk_7in1';
 
     const normalizedMac = this.normalizeMacAddress(hardwareMac);
     const trimmedReason = String(reason || '').trim().slice(0, 255);
@@ -144,6 +145,7 @@ export class DeviceService {
     const deviceId = await this.deviceRepo.create({
       name: trimmedName,
       type,
+      sensorProfile: resolvedSensorProfile,
       deviceCode,
       hardwareMac: normalizedMac,
       apiKeyHash: placeholderHash,
@@ -471,6 +473,7 @@ export class DeviceService {
       deviceCode: device.device_code,
       deviceName: device.name,
       deviceType: device.type,
+      sensorProfile: device.sensor_profile || 'npk_7in1',
       autoSchedule: device.auto_schedule || '08:00,16:00',
       hardwareMac: normalizedMac,
       apiKey: rawKey
@@ -484,7 +487,7 @@ export class DeviceService {
   /**
    * UC-03 (Admin): Xuất xưởng thiết bị mới (lưu kho chờ kích hoạt hoặc gán thẳng cho chủ vườn)
    */
-  async registerDevice({ name, type, ownerId = null, hardwareMac = '' }) {
+  async registerDevice({ name, type, sensorProfile = 'npk_7in1', ownerId = null, hardwareMac = '' }) {
     const trimmedName = String(name || '').trim();
     if (!trimmedName) {
       throw new Error('Tên thiết bị không được để trống.');
@@ -495,6 +498,7 @@ export class DeviceService {
     if (!['fixed', 'handheld'].includes(type)) {
       throw new Error("Loại thiết bị chỉ có thể là 'fixed' (cố định) hoặc 'handheld' (cầm tay).");
     }
+    const resolvedSensorProfile = sensorProfile === 'moisture_only' ? 'moisture_only' : 'npk_7in1';
 
     const resolvedOwnerId = ownerId === null || ownerId === undefined || ownerId === ''
       ? null
@@ -540,6 +544,7 @@ export class DeviceService {
     const deviceId = await this.deviceRepo.create({
       name: trimmedName,
       type,
+      sensorProfile: resolvedSensorProfile,
       deviceCode,
       hardwareMac: normalizedMac,
       apiKeyHash: hash,
@@ -824,6 +829,7 @@ export class DeviceService {
       deviceId: device.id,
       deviceName: device.name,
       deviceType: device.type,
+      sensorProfile: device.sensor_profile || 'npk_7in1',
       autoSchedule: device.auto_schedule || '08:00,16:00',
       isActive: Boolean(device.is_active)
     };

@@ -48,12 +48,13 @@ export default function Recommendations({ devices = [] }) {
     fetchCrops();
   }, []);
 
-  // Khởi tạo / đồng bộ trạm mặc định khi danh sách thiết bị thay đổi
+  // Khởi tạo / đồng bộ trạm mặc định khi danh sách thiết bị thay đổi (ưu tiên trạm NPK 7 thông số)
   useEffect(() => {
     if (devices.length > 0) {
       const exists = devices.some(d => String(d.id) === String(selectedDeviceId));
       if (!selectedDeviceId || !exists) {
-        setSelectedDeviceId(String(devices[0].id));
+        const npkDevice = devices.find(d => d.sensor_profile !== 'moisture_only');
+        setSelectedDeviceId(String((npkDevice || devices[0]).id));
       }
     } else {
       setSelectedDeviceId('');
@@ -62,9 +63,17 @@ export default function Recommendations({ devices = [] }) {
     }
   }, [devices]);
 
+  const currentDevice = devices.find(d => String(d.id) === String(selectedDeviceId));
+  const isMoistureOnly = currentDevice?.sensor_profile === 'moisture_only';
+
   // UC-15: Tính toán lượng phân bón NPK
   const handleCalculateFertilizer = async () => {
     if (!selectedDeviceId || !selectedCropId) return;
+    if (isMoistureOnly) {
+      setFertilizerAdvice(null);
+      setFertilizerError('');
+      return;
+    }
 
     const numArea = parseFloat(areaValue);
     if (isNaN(numArea) || numArea <= 0) {
@@ -93,6 +102,11 @@ export default function Recommendations({ devices = [] }) {
   // UC-16: Đánh giá thích nghi và gợi ý Top 3 giống cây
   const handleFindSuitableCrops = async () => {
     if (!selectedDeviceId) return;
+    if (isMoistureOnly) {
+      setSuitableCropsResult(null);
+      setCropsError('');
+      return;
+    }
 
     try {
       setLoadingCrops(true);
@@ -129,14 +143,13 @@ export default function Recommendations({ devices = [] }) {
         : 'border-[var(--line)] text-[var(--muted)] hover:bg-[var(--soft)]'
     }`;
 
-  const currentDevice = devices.find(d => String(d.id) === String(selectedDeviceId));
   const targetCrop = crops.find(c => String(c.id) === String(selectedCropId));
   const areaLabel = { ha: 'ha', m2: 'm²', sao_bac_bo: 'sào Bắc Bộ', sao_trung_bo: 'sào Trung Bộ' }[areaUnit] || areaUnit;
   const fertilizerRows = fertilizerAdvice
     ? [
         { key: 'n', label: 'Urê', note: 'Đạm 46% N', amount: fertilizerAdvice.fertilizers?.urea, current: fertilizerAdvice.currentValues?.n, target: fertilizerAdvice.targetValues?.n },
-        { key: 'p', label: 'Super lân', note: 'Lân 16% P₂O₅', amount: fertilizerAdvice.fertilizers?.superPhosphate, current: fertilizerAdvice.currentValues?.p, target: fertilizerAdvice.targetValues?.p2o5 },
-        { key: 'k', label: 'Kali clorua', note: 'Kali 60% K₂O', amount: fertilizerAdvice.fertilizers?.potassiumChloride, current: fertilizerAdvice.currentValues?.k, target: fertilizerAdvice.targetValues?.k2o },
+        { key: 'p', label: 'Super Lân', note: 'Lân 16% P₂O₅', amount: fertilizerAdvice.fertilizers?.superPhosphate, current: fertilizerAdvice.currentValues?.p, target: fertilizerAdvice.targetValues?.p2o5 },
+        { key: 'k', label: 'Kali Clorua', note: 'Kali 60% K₂O', amount: fertilizerAdvice.fertilizers?.potassiumChloride, current: fertilizerAdvice.currentValues?.k, target: fertilizerAdvice.targetValues?.k2o },
       ]
     : [];
 
@@ -164,7 +177,7 @@ export default function Recommendations({ devices = [] }) {
         title={activeSubTab === 'fertilizer' ? 'Cần bón bao nhiêu là đủ.' : 'Đất này hợp với cây gì.'}
         description={activeSubTab === 'fertilizer'
           ? 'Hệ thống so sánh nhu cầu dinh dưỡng của giống cây với số đo đất thực tế, rồi quy đổi phần thiếu hụt ra lượng phân thương phẩm và chia theo từng đợt bón.'
-          : 'Bộ chấm điểm đối chiếu pH, độ mặn EC và dinh dưỡng N-K của trạm với từng giống cây, rồi xếp hạng ba lựa chọn phù hợp nhất.'}
+          : 'Bộ chấm điểm đối chiếu pH, độ mặn EC và dinh dưỡng N-P-K của trạm với từng giống cây, rồi xếp hạng ba lựa chọn phù hợp nhất.'}
         illustration
       />
 
@@ -181,7 +194,9 @@ export default function Recommendations({ devices = [] }) {
           <div className="relative">
             <select id="rec-device" value={selectedDeviceId} onChange={(e) => setSelectedDeviceId(e.target.value)} className="w-full appearance-none pr-9">
               {devices.map((d) => (
-                <option key={d.id} value={d.id}>{d.name} · {d.type === 'fixed' ? 'Cố định' : 'Cầm tay'}</option>
+                <option key={d.id} value={d.id}>
+                  {d.name} · {d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7 thông số'}
+                </option>
               ))}
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
@@ -195,6 +210,15 @@ export default function Recommendations({ devices = [] }) {
           : 'Chọn một trạm để bắt đầu.'}
       </p>
 
+      {isMoistureOnly ? (
+        <section className="panel">
+          <EmptyState
+            title={`Trạm "${currentDevice?.name}" chỉ đo Độ ẩm đất (1 thông số)`}
+            description="Chức năng định lượng phân bón NPK và chấm điểm gợi ý cây trồng cần dữ liệu Đạm (N), Lân (P), Kali (K), pH và EC. Vui lòng chọn một trạm NPK 7 thông số ở danh sách phía trên."
+          />
+        </section>
+      ) : (
+        <>
       {activeSubTab === 'fertilizer' && (
         <>
           <section className="panel">
@@ -271,7 +295,7 @@ export default function Recommendations({ devices = [] }) {
                 <div className="section-head">
                   <div>
                     <h2 className="text-lg">Lượng phân thương phẩm</h2>
-                    <p>Quy đổi từ phần thiếu hụt trên {areaValue || '0'} {areaLabel}.</p>
+                    <p>Quy đổi từ phần thiếu hụt trên {fertilizerAdvice.area?.label || `${areaValue || '0'} ${areaLabel}`}.</p>
                   </div>
                   <Badge tone={fertilizerAdvice.isTotallySurplus ? 'warning' : 'success'}>
                     {fertilizerAdvice.isTotallySurplus ? 'Không cần bổ sung' : 'Cần bổ sung'}
@@ -320,8 +344,8 @@ export default function Recommendations({ devices = [] }) {
                           <th>Giai đoạn</th>
                           <th>Thời điểm</th>
                           <th className="text-right">Urê (kg)</th>
-                          <th className="text-right">Super lân (kg)</th>
-                          <th className="text-right">Kali clorua (kg)</th>
+                          <th className="text-right">Super Lân (kg)</th>
+                          <th className="text-right">Kali Clorua (kg)</th>
                           <th>Mục tiêu nông học</th>
                         </tr>
                       </thead>
@@ -450,6 +474,8 @@ export default function Recommendations({ devices = [] }) {
             />
           ) : null}
         </section>
+      )}
+        </>
       )}
     </div>
   );

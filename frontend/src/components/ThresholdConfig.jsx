@@ -4,7 +4,7 @@ import { RotateCcw, Save } from 'lucide-react';
 import { PageHeader, Button, Notice, EmptyState } from './UI.jsx';
 
 const SENSOR_BOUNDS = {
-  ph: { min: 0, max: 14, unit: 'Scale' },
+  ph: { min: 0, max: 14, unit: 'pH' },
   ec: { min: 0, max: 5000, unit: 'µS/cm' },
   n: { min: 0, max: 1000, unit: 'mg/kg' },
   p: { min: 0, max: 1000, unit: 'mg/kg' },

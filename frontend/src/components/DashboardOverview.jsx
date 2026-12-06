@@ -38,7 +38,7 @@ export default function DashboardOverview({
         {[
           ['Thiết bị trong hệ thống', devices.length, `${fixedCount} cố định · ${handheldCount} cầm tay · ${pendingRequestsCount} yêu cầu chờ duyệt`],
           ['Hoạt động & nhận dữ liệu', activeCount, `trên tổng số ${devices.length} trạm (${unclaimedCount} ở kho)`],
-          ['Bản ghi tích lũy', totalReadings.toLocaleString('vi-VN'), 'bảy thông số chất lượng đất'],
+          ['Bản ghi tích lũy', totalReadings.toLocaleString('vi-VN'), 'dữ liệu từ trạm NPK và trạm Độ ẩm'],
           ['Cảnh báo chờ xử lý', unreadAlerts, 'cần đối chiếu và xác nhận'],
         ].map(([label, value, note]) => (
           <div key={label}>
@@ -136,7 +136,7 @@ export default function DashboardOverview({
           <Radio size={22} className="shrink-0 mt-1" />
           <div>
             <h3 className="text-base font-medium">Trạm cố định</h3>
-            <p className="muted text-sm mt-2">Đo và gửi dữ liệu tự động theo lịch cấu hình trên thiết bị; không có nút bấm đo từ web.</p>
+            <p className="muted text-sm mt-2">Đo và gửi dữ liệu tự động theo các khung giờ hẹn trên Web (đồng bộ giờ thực NTP GMT+7).</p>
           </div>
         </div>
         <div className="flex gap-4">

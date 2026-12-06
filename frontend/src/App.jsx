@@ -217,10 +217,6 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {mobileNavOpen && (
-        <div className="sidebar-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true"></div>
-      )}
-
       {/* Sidebar phân quyền */}
       <Sidebar 
         activeTab={activeTab} 

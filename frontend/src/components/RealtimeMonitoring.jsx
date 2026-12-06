@@ -252,13 +252,13 @@ export default function RealtimeMonitoring({ devices = [], onNavigateToDevices }
         <Field label="Trạm đang theo dõi" htmlFor="monitoring-device" className="min-w-0 lg:w-96 lg:max-w-full">
           <select id="monitoring-device" value={selectedDeviceId} onChange={e => setSelectedDeviceId(e.target.value)} disabled={devices.length === 0} className="w-full min-w-0 max-w-full">
             {devices.length === 0 ? <option value="">Chưa có trạm đo nào</option> : devices.map(d => (
-              <option key={d.id} value={d.id}>{d.device_code || `#${String(d.id).padStart(3, '0')}`} — {d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7-in-1'})</option>
+              <option key={d.id} value={d.id}>{d.device_code || `#${String(d.id).padStart(3, '0')}`} — {d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7 thông số'})</option>
             ))}
           </select>
         </Field>
         {selectedDevice && <div className="flex min-w-0 flex-wrap items-center gap-3 pb-1">
           <Badge>{selectedDevice.type === 'fixed' ? <Radio size={14} aria-hidden="true" /> : <Smartphone size={14} aria-hidden="true" />}{selectedDevice.type === 'fixed' ? 'Trạm cố định' : 'Thiết bị cầm tay'}</Badge>
-          <Badge tone={isMoistureOnly ? 'neutral' : 'success'}>{isMoistureOnly ? 'Chỉ đo Độ ẩm (1 thông số)' : 'NPK 8-in-1 (7 thông số)'}</Badge>
+          <Badge tone={isMoistureOnly ? 'neutral' : 'success'}>{isMoistureOnly ? 'Chỉ đo Độ ẩm (1 thông số)' : 'NPK 7 thông số'}</Badge>
           <Badge tone={selectedDevice.is_active ? 'success' : 'neutral'}>{selectedDevice.is_active ? 'Đã bật nhận dữ liệu' : 'Đã tắt nhận dữ liệu'}</Badge>
         </div>}
         <Button variant="secondary" onClick={() => { fetchLatestReading(selectedDeviceId); fetchThresholds(); }} busy={loading} disabled={!selectedDeviceId}>

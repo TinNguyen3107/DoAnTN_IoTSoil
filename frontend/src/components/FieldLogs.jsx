@@ -152,7 +152,9 @@ export default function FieldLogs({ devices = [] }) {
           <select id="logs-station-filter" className="w-full" value={selectedStationFilter} onChange={(e) => setSelectedStationFilter(e.target.value)}>
             <option value="all">Tất cả các trạm ({devices.length} trạm)</option>
             {devices.map((d) => (
-              <option key={d.id} value={d.id}>{d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'})</option>
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7 thông số'})
+              </option>
             ))}
           </select>
         </Field>
@@ -206,7 +208,9 @@ export default function FieldLogs({ devices = [] }) {
             <select id="log-device" value={formDeviceId} onChange={(e) => setFormDeviceId(e.target.value)} required>
               {devices.length === 0 && <option value="">Chưa có trạm đo nào</option>}
               {devices.map((d) => (
-                <option key={d.id} value={d.id}>{d.name} ({d.type === 'fixed' ? 'Trạm cố định' : 'Cầm tay dã ngoại'})</option>
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.type === 'fixed' ? 'Trạm cố định' : 'Cầm tay dã ngoại'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7 thông số'})
+                </option>
               ))}
             </select>
           </Field>

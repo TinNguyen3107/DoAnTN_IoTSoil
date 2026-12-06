@@ -125,7 +125,7 @@ export default function AlertManagement({ unreadCount, alertsVersion = 0, onAler
         <EmptyState
           title={filterMode === 'unresolved' ? 'Không còn cảnh báo chưa xử lý' : 'Chưa có bản ghi cảnh báo nào'}
           description={filterMode === 'unresolved'
-            ? 'Toàn bộ cảnh báo đã được xác nhận. Số đo mới nhất vẫn cần xem ở trang Giám sát để đối chiếu.'
+            ? 'Toàn bộ cảnh báo đã được xác nhận. Số đo mới nhất vẫn cần xem ở trang Tổng quan để đối chiếu.'
             : 'Hệ thống sẽ ghi cảnh báo ngay khi một thông số vượt dải ngưỡng đã cấu hình.'}
         />
       ) : (

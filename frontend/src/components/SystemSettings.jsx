@@ -115,7 +115,7 @@ export default function SystemSettings() {
             />
           </Field>
 
-          <Field label="Tỷ lệ P₂O₅ trong Supe Lân (%)" htmlFor="super-phosphate-p-percent">
+          <Field label="Tỷ lệ P₂O₅ trong Super Lân (%)" htmlFor="super-phosphate-p-percent">
             <input
               id="super-phosphate-p-percent"
               className="mono-tabular"
@@ -194,8 +194,8 @@ export default function SystemSettings() {
 
         <dl className="info-list text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <dt className="muted">MySQL server database</dt>
-            <dd className="mono-tabular">127.0.0.1:3306 / soil_iot_db</dd>
+            <dt className="muted">Cơ sở dữ liệu MySQL</dt>
+            <dd className="mono-tabular">Cloud MySQL (TLS) / soil_iot_db</dd>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="muted">Cơ chế bảo mật IoT &amp; Auth</dt>

@@ -222,11 +222,42 @@ export default function AnalyticsHistory({ devices = [] }) {
   };
 
   const selectedDevice = devices.find(d => String(d.id) === String(selectedDeviceId));
+  const isMoistureOnly =
+    selectedDevice?.sensor_profile === 'moisture_only' ||
+    historyData?.device?.sensorProfile === 'moisture_only';
+  const activeSeriesList = isMoistureOnly ? SERIES.filter(s => s.key === 'moisture') : SERIES;
+
+  // Tự động bật chỉ đường Độ ẩm khi chuyển sang trạm 1 thông số, hoặc khôi phục N-P-K cho trạm 7 thông số
+  useEffect(() => {
+    if (!selectedDeviceId) return;
+    if (isMoistureOnly) {
+      setVisibleSeries({
+        n: false,
+        p: false,
+        k: false,
+        ph: false,
+        ec: false,
+        temperature: false,
+        moisture: true
+      });
+    } else {
+      setVisibleSeries({
+        n: true,
+        p: true,
+        k: true,
+        ph: false,
+        ec: false,
+        temperature: false,
+        moisture: false
+      });
+    }
+  }, [selectedDeviceId, isMoistureOnly]);
+
   const readings = historyData?.readings || [];
   const events = historyData?.events || [];
   const summary = historyData?.summary;
   const hasReadings = readings.length > 0;
-  const visibleCount = SERIES.filter(s => visibleSeries[s.key]).length;
+  const visibleCount = activeSeriesList.filter(s => visibleSeries[s.key]).length;
 
   // Tooltip tùy biến chi tiết (Quy tắc US-10: Hover hiện 7 thông số và sự kiện bón phân)
   const CustomTooltip = ({ active, payload, label }) => {
@@ -343,7 +374,9 @@ export default function AnalyticsHistory({ devices = [] }) {
           <div className="relative">
             <select id="an-device" value={selectedDeviceId} onChange={(e) => setSelectedDeviceId(e.target.value)} className="w-full appearance-none pr-9">
               {devices.map((d) => (
-                <option key={d.id} value={d.id}>{d.name} · {d.type === 'fixed' ? 'Cố định' : 'Cầm tay'}</option>
+                <option key={d.id} value={d.id}>
+                  {d.name} · {d.type === 'fixed' ? 'Cố định' : 'Cầm tay'} · {d.sensor_profile === 'moisture_only' ? 'Độ ẩm' : 'NPK 7 thông số'}
+                </option>
               ))}
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
@@ -355,10 +388,10 @@ export default function AnalyticsHistory({ devices = [] }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-wrap items-end gap-4">
             <Field label="Từ ngày" htmlFor="an-from" className="w-[170px]">
-              <input id="an-from" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+              <input id="an-from" type="date" value={fromDate} onChange={(e) => { setDatePreset('custom'); setFromDate(e.target.value); }} />
             </Field>
             <Field label="Đến ngày" htmlFor="an-to" className="w-[170px]">
-              <input id="an-to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+              <input id="an-to" type="date" value={toDate} onChange={(e) => { setDatePreset('custom'); setToDate(e.target.value); }} />
             </Field>
             <Button variant="ghost" onClick={fetchHistory} busy={loading}>
               {!loading && <RefreshCw size={16} />}
@@ -387,7 +420,7 @@ export default function AnalyticsHistory({ devices = [] }) {
       <div className="toolbar">
         <div className="flex flex-wrap items-center gap-2">
           <span className="muted text-xs font-semibold flex items-center gap-2 mr-1"><Layers size={14} /> Đường biểu diễn</span>
-          {SERIES.map((cfg) => {
+          {activeSeriesList.map((cfg) => {
             const on = visibleSeries[cfg.key];
             return (
               <button
@@ -406,7 +439,9 @@ export default function AnalyticsHistory({ devices = [] }) {
           })}
         </div>
         <p className="muted text-[11px]">
-          Bấm để bật hoặc ẩn từng đường. Trục trái dùng mg/kg và µS/cm, trục phải dùng pH, °C và %.
+          {isMoistureOnly
+            ? 'Trạm 1 thông số chỉ hiển thị biểu đồ Độ ẩm đất (%).'
+            : 'Bấm để bật hoặc ẩn từng đường. Trục trái dùng mg/kg và µS/cm, trục phải dùng pH, °C và %.'}
         </p>
       </div>
 
@@ -471,7 +506,7 @@ export default function AnalyticsHistory({ devices = [] }) {
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '14px', color: '#68766a' }} />
 
                 {/* Các đường chỉ số được cấu hình bật/tắt */}
-                {SERIES.map((cfg, idx) => visibleSeries[cfg.key] && (
+                {activeSeriesList.map((cfg, idx) => visibleSeries[cfg.key] && (
                   <Line
                     key={cfg.key}
                     yAxisId={cfg.axis}
@@ -480,8 +515,8 @@ export default function AnalyticsHistory({ devices = [] }) {
                     name={cfg.name}
                     stroke={cfg.color}
                     strokeWidth={idx < 3 ? 2.2 : 1.8}
-                    strokeDasharray={cfg.axis === 'right' && idx > 4 ? '4 4' : undefined}
-                    dot={cfg.axis === 'left' ? { r: 3 } : false}
+                    strokeDasharray={cfg.axis === 'right' && !isMoistureOnly && idx > 4 ? '4 4' : undefined}
+                    dot={{ r: 3 }}
                     activeDot={{ r: 5 }}
                     isAnimationActive={false}
                   />
@@ -536,7 +571,7 @@ export default function AnalyticsHistory({ devices = [] }) {
                 </tr>
               </thead>
               <tbody>
-                {SERIES.map((cfg) => {
+                {activeSeriesList.map((cfg) => {
                   const row = summary[cfg.key];
                   if (!row) return null;
                   return (

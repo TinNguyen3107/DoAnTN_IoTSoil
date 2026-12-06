@@ -6,7 +6,7 @@ export class ReadingRepository {
    */
   async findDeviceByApiKeyHash(apiKeyHash) {
     const [rows] = await pool.query(
-      `SELECT id, name, type, is_active, provisioning_status, owner_id, last_online 
+      `SELECT id, device_code, name, type, sensor_profile, is_active, provisioning_status, owner_id, last_online 
        FROM devices 
        WHERE api_key_hash = ?`,
       [apiKeyHash]
@@ -72,7 +72,7 @@ export class ReadingRepository {
    */
   async findDeviceById(deviceId) {
     const [rows] = await pool.query(
-      `SELECT id, name, type, owner_id, is_active, last_online 
+      `SELECT id, device_code, name, type, sensor_profile, owner_id, is_active, last_online 
        FROM devices 
        WHERE id = ?`,
       [deviceId]
@@ -118,7 +118,7 @@ export class ReadingRepository {
   async findExportData({ deviceId, fromDate, toDate }) {
     const [rows] = await pool.query(
       `SELECT r.id, r.measured_at, r.mode, r.n, r.p, r.k, r.ph, r.ec, r.temperature, r.moisture,
-              d.id as device_id, d.name as device_name, d.type as device_type
+              d.id as device_id, d.device_code as device_code, d.name as device_name, d.type as device_type, d.sensor_profile as sensor_profile
        FROM readings r
        JOIN devices d ON r.device_id = d.id
        WHERE r.device_id = ? 

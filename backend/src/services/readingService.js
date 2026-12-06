@@ -495,37 +495,44 @@ export class ReadingService {
       throw err;
     }
 
-    // Tên file chuẩn: BaoCao_SoDo_[DeviceID]_[FromDate]_[ToDate].csv (Quy tắc Table 22)
-    const cleanFrom = (fromDate || '1970-01-01').replace(/-/g, '');
-    const cleanTo = (toDate || formatVietnamDate(new Date())).replace(/-/g, '');
-    const filename = `BaoCao_SoDo_${device.id}_${cleanFrom}_${cleanTo}.csv`;
+    // Tên file ngắn gọn theo tên trạm + ngày xuất (VD: DA_TD_1_20261206.csv)
+    const safeDeviceSlug = String(device.name || device.device_code || `Tram_${device.id}`)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 20) || `Tram_${device.id}`;
+    const exportDateTag = (toDate || formatVietnamDate(new Date())).replace(/-/g, '');
+    const filename = `${safeDeviceSlug}_${exportDateTag}.csv`;
     const isMoistureOnly = device.sensor_profile === 'moisture_only';
 
     // Tiêu đề cột tiếng Việt UTF-8 BOM
     const headers = isMoistureOnly
       ? [
           'STT',
-          'Thời Gian Đo (GMT+7)',
+          'Thời Gian Đo',
           'Mã Trạm',
-          'Tên Trạm Quan Trắc',
-          'Phân Loại Trạm',
-          'Chế Độ Đo',
-          'Độ Ẩm Đất (%)'
+          'Tên Trạm',
+          'Loại Trạm',
+          'Chế Độ',
+          'Độ Ẩm (%)'
         ]
       : [
           'STT',
-          'Thời Gian Đo (GMT+7)',
+          'Thời Gian Đo',
           'Mã Trạm',
-          'Tên Trạm Quan Trắc',
-          'Phân Loại Trạm',
-          'Chế Độ Đo',
+          'Tên Trạm',
+          'Loại Trạm',
+          'Chế Độ',
           'Đạm N (mg/kg)',
           'Lân P (mg/kg)',
           'Kali K (mg/kg)',
-          'Độ Chua pH',
-          'Độ Dẫn Điện EC (uS/cm)',
-          'Nhiệt Độ Đất (oC)',
-          'Độ Ẩm Đất (%)'
+          'pH',
+          'EC (uS/cm)',
+          'Nhiệt Độ (oC)',
+          'Độ Ẩm (%)'
         ];
 
     const escapeCsv = (val) => {
@@ -540,14 +547,19 @@ export class ReadingService {
     const rows = [headers.join(',')];
 
     rawReadings.forEach((r, idx) => {
-      const measuredTime = formatVietnamDateTime(r.measured_at);
-      const deviceTypeName = r.device_type === 'fixed' ? 'Trạm Cố Định' : 'Cầm Tay Dã Ngoại';
-      const modeName = r.mode === 'auto' ? 'Tự Động (NTP)' : 'Thủ Công';
+      const vn = getVietnamParts(r.measured_at);
+      // Dùng công thức chuỗi ="dd/mm/yyyy HH:MM" để Excel hiển thị dạng text sạch, không bị biến thành ########
+      const measuredTimeCell = vn
+        ? `="${vn.day}/${vn.month}/${vn.year} ${vn.hour}:${vn.minute}"`
+        : escapeCsv(formatVietnamDateTime(r.measured_at));
+      const deviceCodeCell = r.device_code || device.device_code || `#${r.device_id}`;
+      const deviceTypeName = r.device_type === 'fixed' ? 'Cố Định' : 'Cầm Tay';
+      const modeName = r.mode === 'auto' ? 'Tự Động' : 'Thủ Công';
 
       const baseCols = [
         idx + 1,
-        escapeCsv(measuredTime),
-        `#00${r.device_id}`,
+        measuredTimeCell,
+        escapeCsv(deviceCodeCell),
         escapeCsv(r.device_name),
         escapeCsv(deviceTypeName),
         escapeCsv(modeName)

@@ -38,6 +38,12 @@ export class RecommendationService {
       throw err;
     }
 
+    if (device.sensor_profile === 'moisture_only') {
+      const err = new Error(`Trạm "${device.name}" chỉ gắn cảm biến Độ ẩm đất (1 thông số), không có dữ liệu NPK để tính định lượng phân bón. Vui lòng chọn trạm NPK 7 thông số.`);
+      err.statusCode = 400;
+      throw err;
+    }
+
     // Lấy số đo mới nhất của trạm đo
     const latestReading = await this.readingRepo.findLatestByDeviceId(device.id);
     if (!latestReading) {
@@ -198,6 +204,12 @@ export class RecommendationService {
     if (currentUser && currentUser.role !== 'admin' && device.owner_id !== currentUser.id) {
       const err = new Error('Bạn không có quyền truy cập dữ liệu trạm quan trắc này.');
       err.statusCode = 403;
+      throw err;
+    }
+
+    if (device.sensor_profile === 'moisture_only') {
+      const err = new Error(`Trạm "${device.name}" chỉ gắn cảm biến Độ ẩm đất (1 thông số), không có dữ liệu pH, EC và NPK để chấm điểm gợi ý cây trồng. Vui lòng chọn trạm NPK 7 thông số.`);
+      err.statusCode = 400;
       throw err;
     }
 

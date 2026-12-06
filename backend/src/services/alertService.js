@@ -24,7 +24,7 @@ const AGRONOMIC_DIAGNOSES = {
   p: {
     name: 'Lân dễ tiêu (P)',
     unit: 'mg/kg',
-    underflow: (val, limit) => `Hàm lượng Lân P = ${val} mg/kg (dưới ngưỡng ${limit}). Bộ rễ kém phát triển, chậm phân hóa mầm hoa. Khuyến nghị: Bón bổ sung Supe Lân hoặc phân lân nung chảy.`,
+    underflow: (val, limit) => `Hàm lượng Lân P = ${val} mg/kg (dưới ngưỡng ${limit}). Bộ rễ kém phát triển, chậm phân hóa mầm hoa. Khuyến nghị: Bón bổ sung Super Lân hoặc phân lân nung chảy.`,
     overflow: (val, limit) => `Hàm lượng Lân P = ${val} mg/kg (vượt ngưỡng trần ${limit}). Dư thừa lân gây ức chế hấp thu kẽm và sắt trong đất.`
   },
   k: {

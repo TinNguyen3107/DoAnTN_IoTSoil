@@ -2,6 +2,49 @@ import crypto from 'crypto';
 import { ReadingRepository } from '../repositories/readingRepository.js';
 import { AlertService } from './alertService.js';
 
+const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const getVietnamParts = (input) => {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: VN_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).formatToParts(d);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hh = map.hour === '24' ? '00' : map.hour;
+  return {
+    year: map.year,
+    month: map.month,
+    day: map.day,
+    hour: hh,
+    minute: map.minute,
+    second: map.second
+  };
+};
+
+const formatVietnamDate = (input) => {
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    return input;
+  }
+  const p = getVietnamParts(input);
+  return p ? `${p.year}-${p.month}-${p.day}` : '';
+};
+
+const formatVietnamDateTime = (input) => {
+  const p = getVietnamParts(input);
+  return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}` : '';
+};
+
 const formatLocalDate = (input) => {
   if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}/.test(input)) {
     return input.slice(0, 10);
@@ -21,6 +64,14 @@ const formatLocalDateTime = (input) => {
   const min = String(d.getMinutes()).padStart(2, '0');
   const sec = String(d.getSeconds()).padStart(2, '0');
   return `${formatLocalDate(d)} ${hh}:${min}:${sec}`;
+};
+
+const toDbBoundaryFromVnDate = (isoDate, endOfDay = false) => {
+  const suffix = endOfDay ? 'T23:59:59+07:00' : 'T00:00:00+07:00';
+  const parsed = new Date(`${isoDate}${suffix}`);
+  return Number.isNaN(parsed.getTime())
+    ? `${isoDate} ${endOfDay ? '23:59:59' : '00:00:00'}`
+    : formatLocalDateTime(parsed);
 };
 
 export class ReadingService {
@@ -304,15 +355,21 @@ export class ReadingService {
       throw err;
     }
 
-    let from = fromDate ? `${fromDate} 00:00:00` : '';
-    let to = toDate ? `${toDate} 23:59:59` : '';
+    let from = fromDate ? toDbBoundaryFromVnDate(fromDate, false) : '';
+    let to = toDate ? toDbBoundaryFromVnDate(toDate, true) : '';
+    let rangeFromVn = fromDate || '';
+    let rangeToVn = toDate || '';
 
     if (!from || !to) {
       const now = new Date();
       const past7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       to = formatLocalDateTime(now);
       from = formatLocalDateTime(past7d);
+      rangeFromVn = formatVietnamDate(past7d);
+      rangeToVn = formatVietnamDate(now);
     }
+
+    const sensorProfile = device.sensor_profile || 'npk_7in1';
 
     // Step 3: Đọc các bản ghi đo thổ nhưỡng trong khoảng ngày
     const rawReadings = await this.readingRepo.findHistory({
@@ -324,15 +381,15 @@ export class ReadingService {
     // Step 4: Đồng thời truy vấn danh sách sự kiện bón phân / canh tác
     const rawEvents = await this.readingRepo.findFieldEvents({
       deviceId: device.id,
-      fromDate: from,
-      toDate: to
+      fromDate: rangeFromVn,
+      toDate: rangeToVn
     });
 
     // Alt 3a: Khoảng thời gian chọn không có bản ghi nào
     if (rawReadings.length === 0) {
       return {
-        device: { id: device.id, name: device.name, type: device.type },
-        range: { fromDate: from.slice(0, 10), toDate: to.slice(0, 10) },
+        device: { id: device.id, name: device.name, type: device.type, sensorProfile },
+        range: { fromDate: rangeFromVn, toDate: rangeToVn },
         totalReadings: 0,
         isDownsampled: false,
         readings: [],
@@ -355,20 +412,20 @@ export class ReadingService {
     const isDownsampled = rawReadings.length > 500;
     const chartReadings = isDownsampled ? this.downsampleReadings(rawReadings, 300) : rawReadings;
 
-    // Định dạng nhãn thời gian thân thiện cho biểu đồ
+    // Định dạng nhãn thời gian theo múi giờ Việt Nam (GMT+7) cho biểu đồ
     const formattedReadings = chartReadings.map(r => {
-      const dt = new Date(r.measured_at);
-      const dd = String(dt.getDate()).padStart(2, '0');
-      const mm = String(dt.getMonth() + 1).padStart(2, '0');
-      const hh = String(dt.getHours()).padStart(2, '0');
-      const min = String(dt.getMinutes()).padStart(2, '0');
+      const vn = getVietnamParts(r.measured_at);
+      const dd = vn ? vn.day : '01';
+      const mm = vn ? vn.month : '01';
+      const hh = vn ? vn.hour : '00';
+      const min = vn ? vn.minute : '00';
 
       return {
         id: r.id,
         measuredAt: r.measured_at,
         timeLabel: `${dd}/${mm} ${hh}:${min}`,
         dateOnly: `${dd}/${mm}`,
-        isoDate: formatLocalDate(dt),
+        isoDate: vn ? `${vn.year}-${vn.month}-${vn.day}` : formatLocalDate(r.measured_at),
         mode: r.mode,
         n: Number(r.n),
         p: Number(r.p),
@@ -390,8 +447,8 @@ export class ReadingService {
     }));
 
     return {
-      device: { id: device.id, name: device.name, type: device.type },
-      range: { fromDate: from.slice(0, 10), toDate: to.slice(0, 10) },
+      device: { id: device.id, name: device.name, type: device.type, sensorProfile },
+      range: { fromDate: rangeFromVn, toDate: rangeToVn },
       totalReadings: rawReadings.length,
       isDownsampled,
       readings: formattedReadings,
@@ -421,8 +478,8 @@ export class ReadingService {
       throw err;
     }
 
-    const from = fromDate ? `${fromDate} 00:00:00` : '1970-01-01 00:00:00';
-    const to = toDate ? `${toDate} 23:59:59` : '2099-12-31 23:59:59';
+    const from = fromDate ? toDbBoundaryFromVnDate(fromDate, false) : '1970-01-01 00:00:00';
+    const to = toDate ? toDbBoundaryFromVnDate(toDate, true) : '2099-12-31 23:59:59';
 
     // Alt 3b: Bảo toàn 100% dữ liệu gốc khi xuất báo cáo
     const rawReadings = await this.readingRepo.findExportData({
@@ -439,26 +496,37 @@ export class ReadingService {
     }
 
     // Tên file chuẩn: BaoCao_SoDo_[DeviceID]_[FromDate]_[ToDate].csv (Quy tắc Table 22)
-    const cleanFrom = from.slice(0, 10).replace(/-/g, '');
-    const cleanTo = to.slice(0, 10).replace(/-/g, '');
+    const cleanFrom = (fromDate || '1970-01-01').replace(/-/g, '');
+    const cleanTo = (toDate || formatVietnamDate(new Date())).replace(/-/g, '');
     const filename = `BaoCao_SoDo_${device.id}_${cleanFrom}_${cleanTo}.csv`;
+    const isMoistureOnly = device.sensor_profile === 'moisture_only';
 
     // Tiêu đề cột tiếng Việt UTF-8 BOM
-    const headers = [
-      'STT',
-      'Thời Gian Đo',
-      'Mã Trạm',
-      'Tên Trạm Quan Trắc',
-      'Phân Loại Trạm',
-      'Chế Độ Đo',
-      'Đạm N (mg/kg)',
-      'Lân P (mg/kg)',
-      'Kali K (mg/kg)',
-      'Độ Chua pH',
-      'Độ Dẫn Điện EC (uS/cm)',
-      'Nhiệt Độ Đất (oC)',
-      'Độ Ẩm Đất (%)'
-    ];
+    const headers = isMoistureOnly
+      ? [
+          'STT',
+          'Thời Gian Đo (GMT+7)',
+          'Mã Trạm',
+          'Tên Trạm Quan Trắc',
+          'Phân Loại Trạm',
+          'Chế Độ Đo',
+          'Độ Ẩm Đất (%)'
+        ]
+      : [
+          'STT',
+          'Thời Gian Đo (GMT+7)',
+          'Mã Trạm',
+          'Tên Trạm Quan Trắc',
+          'Phân Loại Trạm',
+          'Chế Độ Đo',
+          'Đạm N (mg/kg)',
+          'Lân P (mg/kg)',
+          'Kali K (mg/kg)',
+          'Độ Chua pH',
+          'Độ Dẫn Điện EC (uS/cm)',
+          'Nhiệt Độ Đất (oC)',
+          'Độ Ẩm Đất (%)'
+        ];
 
     const escapeCsv = (val) => {
       if (val === null || val === undefined) return '';
@@ -472,27 +540,23 @@ export class ReadingService {
     const rows = [headers.join(',')];
 
     rawReadings.forEach((r, idx) => {
-      const measuredTime = formatLocalDateTime(r.measured_at);
+      const measuredTime = formatVietnamDateTime(r.measured_at);
       const deviceTypeName = r.device_type === 'fixed' ? 'Trạm Cố Định' : 'Cầm Tay Dã Ngoại';
       const modeName = r.mode === 'auto' ? 'Tự Động (NTP)' : 'Thủ Công';
 
-      const line = [
+      const baseCols = [
         idx + 1,
         escapeCsv(measuredTime),
         `#00${r.device_id}`,
         escapeCsv(r.device_name),
         escapeCsv(deviceTypeName),
-        escapeCsv(modeName),
-        r.n,
-        r.p,
-        r.k,
-        r.ph,
-        r.ec,
-        r.temperature,
-        r.moisture
-      ].join(',');
+        escapeCsv(modeName)
+      ];
+      const metricCols = isMoistureOnly
+        ? [r.moisture]
+        : [r.n, r.p, r.k, r.ph, r.ec, r.temperature, r.moisture];
 
-      rows.push(line);
+      rows.push([...baseCols, ...metricCols].join(','));
     });
 
     // Thêm UTF-8 BOM (\uFEFF) để Excel hiển thị tiếng Việt chuẩn 100% không bị vỡ font

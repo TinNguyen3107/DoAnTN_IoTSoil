@@ -1,6 +1,22 @@
 import { FieldEventRepository } from '../repositories/fieldEventRepository.js';
 import { DeviceRepository } from '../repositories/deviceRepository.js';
 
+const formatVietnamDate = (input = new Date()) => {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(d);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  return `${map.year}-${map.month}-${map.day}`;
+};
+
 const formatLocalDate = (input) => {
   if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}/.test(input)) {
     return input.slice(0, 10);
@@ -61,8 +77,8 @@ export class FieldEventService {
     if (!unit || !unit.trim()) throw new Error('Vui lòng chọn đơn vị tính (kg/sào, kg/ha, tấn/ha...).');
     if (!eventDate) throw new Error('Vui lòng chọn ngày thực hiện canh tác.');
 
-    // UC-14 Alt 6a: Kiểm tra ngày thực hiện không được ở tương lai (theo ngày địa phương)
-    const today = formatLocalDate(new Date());
+    // UC-14 Alt 6a: Kiểm tra ngày thực hiện không được ở tương lai (theo ngày Việt Nam GMT+7)
+    const today = formatVietnamDate(new Date());
     if (eventDate > today) {
       const err = new Error('Ngày thực hiện canh tác không hợp lệ: Không được chọn mốc thời gian ở tương lai.');
       err.statusCode = 400;

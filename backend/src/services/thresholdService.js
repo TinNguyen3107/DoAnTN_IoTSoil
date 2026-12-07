@@ -2,7 +2,7 @@ import { ThresholdRepository } from '../repositories/thresholdRepository.js';
 
 // Siêu dữ liệu chuẩn nông học của từng thông số
 const PARAMETER_METADATA = {
-  ph: { name: 'Độ chua (pH)', unit: 'Scale', minBound: 0.0, maxBound: 14.0, defaultLow: 5.5, defaultHigh: 6.5, desc: 'Dải an toàn cho rễ hấp thu dinh dưỡng khoáng' },
+  ph: { name: 'Độ chua (pH)', unit: 'pH', minBound: 0.0, maxBound: 14.0, defaultLow: 5.5, defaultHigh: 6.5, desc: 'Dải an toàn cho rễ hấp thu dinh dưỡng khoáng' },
   ec: { name: 'Độ dẫn điện (EC)', unit: 'µS/cm', minBound: 0, maxBound: 5000, defaultLow: 300.0, defaultHigh: 800.0, desc: 'Ngưỡng kiểm soát mặn và nồng độ muối hòa tan' },
   n: { name: 'Đạm tổng số (N)', unit: 'mg/kg', minBound: 0, maxBound: 1000, defaultLow: 50.0, defaultHigh: 150.0, desc: 'Quyết định sự phát triển sinh khối thân, cành và lá' },
   p: { name: 'Lân dễ tiêu (P)', unit: 'mg/kg', minBound: 0, maxBound: 1000, defaultLow: 30.0, defaultHigh: 80.0, desc: 'Kích thích phát triển rễ non và mầm hoa' },

@@ -1427,6 +1427,16 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
               <div className="font-semibold">Mã chuyển nhượng (nếu giao cho người khác)</div>
               <div><div className="muted text-xs">Mã thiết bị</div><div className="mono-tabular font-semibold">{releasedInfo.deviceCode}</div></div>
               <div className="border-t border-[#dde2d6] pt-2"><div className="muted text-xs">Mã PIN mới</div><div className="mono-tabular text-lg font-semibold text-[#3f6044]">{releasedInfo.newClaimPin}</div></div>
+              <div className="border-t border-[#dde2d6] pt-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => copyText(`Mã thiết bị: ${releasedInfo.deviceCode} | Mã PIN: ${releasedInfo.newClaimPin}`, 'release-pin')}
+                >
+                  {copiedField === 'release-pin' ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiedField === 'release-pin' ? 'Đã sao chép mã & PIN' : 'Sao chép Mã & PIN chuyển nhượng'}</span>
+                </Button>
+              </div>
             </div>
             <Button onClick={() => setReleasedInfo(null)}>Đóng</Button>
           </div>

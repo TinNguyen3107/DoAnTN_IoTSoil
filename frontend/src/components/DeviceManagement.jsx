@@ -1220,7 +1220,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
             <legend className="mb-2 font-semibold">Loại thiết bị</legend>
             <label htmlFor="req-type-handheld" className={`flex cursor-pointer items-start gap-3 rounded-[6px] border p-3.5 ${reqType === 'handheld' ? 'border-[#3f6044] bg-[#eaf0e3]' : 'border-[#dde2d6]'}`}>
               <input id="req-type-handheld" type="radio" name="req-device-type" value="handheld" checked={reqType === 'handheld'} onChange={() => setReqType('handheld')} className="mt-1" />
-              <span><span className="flex items-center gap-2 font-semibold"><Smartphone size={16} /> Thiết bị cầm tay</span><span className="muted mt-0.5 block text-xs">Bấm nút đo thủ công tại từng gốc cây, xem trực tiếp trên OLED và đồng bộ lên Web.</span></span>
+              <span><span className="flex items-center gap-2 font-semibold"><Smartphone size={16} /> Thiết bị cầm tay</span><span className="muted mt-0.5 block text-xs">Bấm nút đo thủ công tại từng gốc cây, xem trực tiếp trên LCD 16x2 và đồng bộ lên Web.</span></span>
             </label>
             <label htmlFor="req-type-fixed" className={`flex cursor-pointer items-start gap-3 rounded-[6px] border p-3.5 ${reqType === 'fixed' ? 'border-[#3f6044] bg-[#eaf0e3]' : 'border-[#dde2d6]'}`}>
               <input id="req-type-fixed" type="radio" name="req-device-type" value="fixed" checked={reqType === 'fixed'} onChange={() => setReqType('fixed')} className="mt-1" />
@@ -1238,7 +1238,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
           <Field
             label="Mã phần cứng / MAC ESP32 *"
             htmlFor="req-device-mac"
-            hint="Xem trên màn hình OLED khi bật máy hoặc nhãn vỏ thiết bị (12 ký tự Hex)."
+            hint="Xem trên màn hình LCD 16x2 khi bật máy hoặc nhãn vỏ thiết bị (12 ký tự Hex)."
           >
             <div className="space-y-2">
               <input

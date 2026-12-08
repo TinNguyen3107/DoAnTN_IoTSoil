@@ -1083,7 +1083,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
                           <span>{device.type === 'fixed' ? 'Cố định' : 'Cầm tay'}</span>
                         </div>
                         <div className="muted text-[11px] mt-0.5">
-                          {device.sensor_profile === 'moisture_only' ? 'Độ ẩm đất (1 thông số)' : 'NPK 8-in-1 (7 thông số)'}
+                          {device.sensor_profile === 'moisture_only' ? 'Độ ẩm đất (1 thông số)' : 'NPK 7 thông số'}
                         </div>
                         {device.type === 'fixed' && (
                           <div className="muted mono-tabular text-[11px] mt-0.5">
@@ -1230,7 +1230,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
 
           <Field label="Loại cảm biến gắn trên mạch *" htmlFor="req-sensor-profile">
             <select id="req-sensor-profile" value={reqSensorProfile} onChange={(e) => setReqSensorProfile(e.target.value)}>
-              <option value="npk_7in1">Cảm biến đa năng NPK 8-in-1 (Đo 7 thông số: N, P, K, pH, EC, Nhiệt, Ẩm)</option>
+              <option value="npk_7in1">Cảm biến đa năng NPK 7 thông số (N, P, K, pH, EC, Nhiệt, Ẩm)</option>
               <option value="moisture_only">Cảm biến Độ ẩm đất Analog (Chỉ đo 1 thông số: Độ ẩm %)</option>
             </select>
           </Field>
@@ -1533,7 +1533,7 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
           </fieldset>
           <Field label="Loại cảm biến gắn trên mạch *" htmlFor="create-sensor-profile">
             <select id="create-sensor-profile" value={createSensorProfile} onChange={(e) => setCreateSensorProfile(e.target.value)}>
-              <option value="npk_7in1">Cảm biến đa năng NPK 8-in-1 (Đo 7 thông số)</option>
+              <option value="npk_7in1">Cảm biến đa năng NPK 7 thông số</option>
               <option value="moisture_only">Cảm biến Độ ẩm đất Analog (Chỉ đo 1 thông số)</option>
             </select>
           </Field>

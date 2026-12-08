@@ -1171,11 +1171,13 @@ export default function DeviceManagement({ currentUser, onDevicesChanged }) {
 
                           {isAdmin && (
                             <>
+                              {['active', 'unclaimed'].includes(st) && (
+                                <Button variant="ghost" disabled={busyId === `dev-${device.id}`} onClick={() => openAssignModal(device)}>
+                                  <UserCheck size={15} aria-hidden="true" /> Bàn giao
+                                </Button>
+                              )}
                               {st === 'active' && (
                                 <>
-                                  <Button variant="ghost" disabled={busyId === `dev-${device.id}`} onClick={() => openAssignModal(device)}>
-                                    <UserCheck size={15} aria-hidden="true" /> Bàn giao
-                                  </Button>
                                   <Button variant="ghost" disabled={busyId === `dev-${device.id}`} onClick={() => handleRegenerateKey(device)}>
                                     <Key size={15} aria-hidden="true" /> Cấp lại khóa
                                   </Button>

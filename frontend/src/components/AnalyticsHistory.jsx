@@ -531,7 +531,7 @@ export default function AnalyticsHistory({ devices = [] }) {
                     <ReferenceLine
                       key={evt.id}
                       x={matchingReading.timeLabel}
-                      yAxisId="left"
+                      yAxisId={isMoistureOnly ? 'right' : 'left'}
                       stroke="#b56743"
                       strokeDasharray="3 3"
                       strokeWidth={1.5}

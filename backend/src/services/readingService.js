@@ -89,11 +89,9 @@ export class ReadingService {
   }
 
   /**
-   * UC-06 & UC-07: Tiếp nhận và xử lý số đo từ thiết bị IoT
-   * Kèm tự động quét ngưỡng cảnh báo (Hình 3.7.2 Step 8)
+   * Xác thực thiết bị bằng API Key (dùng chung cho Producer hàng đợi và Ingest trực tiếp)
    */
-  async ingestReading({ rawApiKey, payload }) {
-    // 1. Kiểm tra API Key
+  async authenticateDevice(rawApiKey) {
     if (!rawApiKey) {
       const err = new Error('Yêu cầu bị từ chối: Thiếu khóa định danh API Key (Header "x-api-key").');
       err.statusCode = 401;
@@ -109,7 +107,6 @@ export class ReadingService {
       throw err;
     }
 
-    // 2. Kiểm tra trạng thái cấp phép & hoạt động của thiết bị
     if (device.provisioning_status && device.provisioning_status !== 'active') {
       const err = new Error(`Thiết bị "${device.name}" chưa hoàn tất kích hoạt hoặc đang chờ ghép nối khóa mới.`);
       err.statusCode = 403;
@@ -121,6 +118,17 @@ export class ReadingService {
       err.statusCode = 403;
       throw err;
     }
+
+    return device;
+  }
+
+  /**
+   * UC-06 & UC-07: Tiếp nhận và xử lý số đo từ thiết bị IoT
+   * Kèm tự động quét ngưỡng cảnh báo (Hình 3.7.2 Step 8)
+   */
+  async ingestReading({ rawApiKey, payload }) {
+    // 1 & 2. Xác thực API Key và trạng thái hoạt động của thiết bị
+    const device = await this.authenticateDevice(rawApiKey);
 
     // 3. Kiểm tra và chuẩn hóa 7 thông số cảm biến (Hỗ trợ cả key ngắn và key đầy đủ từ phần cứng ESP32)
     const rawN = payload?.n ?? payload?.nitrogen;

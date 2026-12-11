@@ -1,27 +1,36 @@
 import { ReadingService } from '../services/readingService.js';
+import { ingestQueueService } from '../services/ingestQueueService.js';
 
 const readingService = new ReadingService();
 
 export class ReadingController {
   /**
    * POST /api/readings/ingest
-   * Cổng tiếp nhận số đo từ thiết bị IoT (ESP32-S3 cố định hoặc Thiết bị cầm tay)
+   * Cổng Producer tiếp nhận số đo từ thiết bị IoT -> đẩy vào Hàng đợi thông điệp FIFO (HTTP 202 Accepted)
+   * (Hỗ trợ ?sync=true nếu cần xử lý đồng bộ trực tiếp để kiểm thử)
    */
   async ingest(req, res) {
     try {
-      // Đọc API Key từ Header 'x-api-key' (chuẩn IoT) hoặc body fallback
       const rawApiKey = req.headers['x-api-key'] || req.body?.api_key;
       const payload = req.body;
 
-      const result = await readingService.ingestReading({
-        rawApiKey,
-        payload
-      });
+      if (req.query?.sync === 'true') {
+        const result = await readingService.ingestReading({ rawApiKey, payload });
+        return res.status(201).json({
+          success: true,
+          message: 'Tiếp nhận bản ghi số đo thành công (đồng bộ)!',
+          data: result
+        });
+      }
 
-      return res.status(201).json({
+      const queued = await ingestQueueService.enqueue({ rawApiKey, payload });
+      return res.status(202).json({
         success: true,
-        message: 'Tiếp nhận bản ghi số đo thành công!',
-        data: result
+        queued: true,
+        message: 'Đã đưa thông điệp vào hàng đợi xử lý bất đồng bộ!',
+        deviceType: queued.deviceType,
+        autoSchedule: queued.autoSchedule,
+        data: queued
       });
     } catch (err) {
       const statusCode = err.statusCode || 400;
@@ -30,6 +39,17 @@ export class ReadingController {
         message: err.message
       });
     }
+  }
+
+  /**
+   * GET /api/readings/queue-status
+   * Giám sát trạng thái hàng đợi thông điệp IoT (Pending, Processed, Retried, DLQ)
+   */
+  async getQueueStatus(req, res) {
+    return res.status(200).json({
+      success: true,
+      data: ingestQueueService.getStatus()
+    });
   }
 
   /**

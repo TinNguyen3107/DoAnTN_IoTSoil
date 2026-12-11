@@ -5,8 +5,11 @@ import { requireAuth } from '../middlewares/authMiddleware.js';
 const router = Router();
 const controller = new ReadingController();
 
-// Route tiếp nhận dữ liệu từ cảm biến IoT (UC-06 / UC-07)
+// Route tiếp nhận dữ liệu từ cảm biến IoT qua Hàng đợi thông điệp (UC-06 / UC-07)
 router.post('/ingest', (req, res) => controller.ingest(req, res));
+
+// Route giám sát trạng thái Hàng đợi thông điệp IoT (phục vụ kiểm thử & bảo vệ)
+router.get('/queue-status', (req, res) => controller.getQueueStatus(req, res));
 
 // Route lấy số đo mới nhất
 router.get('/latest', requireAuth, (req, res) => controller.getLatest(req, res));

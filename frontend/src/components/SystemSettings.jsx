@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Save } from 'lucide-react';
+import { Save, RefreshCw } from 'lucide-react';
 import { PageHeader, Button, Notice, Field } from './UI.jsx';
 
 export default function SystemSettings() {
@@ -16,6 +16,22 @@ export default function SystemSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
+  const [queueStatus, setQueueStatus] = useState(null);
+  const [queueRefreshing, setQueueRefreshing] = useState(false);
+
+  const fetchQueueStatus = useCallback(async (manual = false) => {
+    try {
+      if (manual) setQueueRefreshing(true);
+      const res = await axios.get('/api/readings/queue-status');
+      if (res.data?.success) {
+        setQueueStatus(res.data.data);
+      }
+    } catch (err) {
+      console.error('Lỗi tải trạng thái hàng đợi IoT:', err);
+    } finally {
+      if (manual) setQueueRefreshing(false);
+    }
+  }, []);
 
   // Nạp tham số cấu hình từ máy chủ
   const fetchConfigs = async () => {
@@ -43,7 +59,10 @@ export default function SystemSettings() {
 
   useEffect(() => {
     fetchConfigs();
-  }, []);
+    fetchQueueStatus();
+    const timer = setInterval(() => fetchQueueStatus(false), 3000);
+    return () => clearInterval(timer);
+  }, [fetchQueueStatus]);
 
   const handleChange = (key, value) => {
     setConfigs(prev => ({ ...prev, [key]: value }));
@@ -184,6 +203,56 @@ export default function SystemSettings() {
         </div>
       </section>
 
+      <section className="panel" aria-labelledby="iot-queue-title">
+        <div className="section-head">
+          <div>
+            <h2 id="iot-queue-title">Hàng đợi thông điệp IoT (Message Queue)</h2>
+            <p>Giám sát thời gian thực luồng tiếp nhận bất đồng bộ FIFO từ các trạm ESP32-S3 (tự cập nhật mỗi 3 giây).</p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            busy={queueRefreshing}
+            onClick={() => fetchQueueStatus(true)}
+          >
+            {!queueRefreshing && <RefreshCw size={15} aria-hidden="true" />}
+            Làm mới
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-4">
+          <div className="rounded-lg border border-black/10 bg-white/70 p-3">
+            <div className="text-xs muted">Đang chờ (Pending)</div>
+            <div className="text-xl font-semibold mono-tabular mt-1">{queueStatus?.pendingCount ?? 0}</div>
+          </div>
+          <div className="rounded-lg border border-black/10 bg-white/70 p-3">
+            <div className="text-xs muted">Đã lưu MySQL</div>
+            <div className="text-xl font-semibold mono-tabular mt-1">{queueStatus?.stats?.totalProcessed ?? 0}</div>
+          </div>
+          <div className="rounded-lg border border-black/10 bg-white/70 p-3">
+            <div className="text-xs muted">Số lần thử lại (Retry)</div>
+            <div className="text-xl font-semibold mono-tabular mt-1">{queueStatus?.stats?.totalRetried ?? 0}</div>
+          </div>
+          <div className="rounded-lg border border-black/10 bg-white/70 p-3">
+            <div className="text-xs muted">Dead-Letter (DLQ)</div>
+            <div className="text-xl font-semibold mono-tabular mt-1">{queueStatus?.deadLetterCount ?? 0}</div>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-black/10 bg-slate-950 text-slate-100 p-3 text-xs mono-tabular">
+          <div className="text-slate-400 mb-2">Nhật ký sự kiện Hàng đợi gần nhất:</div>
+          {queueStatus?.recentEvents?.length ? (
+            <ul className="space-y-1 max-h-40 overflow-y-auto">
+              {queueStatus.recentEvents.map((ev, idx) => (
+                <li key={idx} className="break-all">{ev}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-slate-400">Chưa có thông điệp nào đi qua hàng đợi trong phiên chạy hiện tại.</div>
+          )}
+        </div>
+      </section>
+
       <section className="panel" aria-labelledby="infrastructure-title">
         <div className="section-head">
           <div>
@@ -195,11 +264,11 @@ export default function SystemSettings() {
         <dl className="info-list text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="muted">Cơ sở dữ liệu MySQL</dt>
-            <dd className="mono-tabular">Cloud MySQL (TLS) / soil_iot_db</dd>
+            <dd className="mono-tabular">MySQL 8.0 / soil_iot_db</dd>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="muted">Cơ chế bảo mật IoT &amp; Auth</dt>
-            <dd className="mono-tabular">SHA-256 API Key • BCrypt + JWT 8h</dd>
+            <dd className="mono-tabular">SHA-256 API Key • BCrypt + JWT 8h • FIFO Queue</dd>
           </div>
         </dl>
       </section>

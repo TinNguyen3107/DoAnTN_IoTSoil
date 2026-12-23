@@ -22,3 +22,6 @@ Thumbs.db
 
 # Vercel
 .vercel/
+
+# Runtime IoT message queue spool files
+backend/data/

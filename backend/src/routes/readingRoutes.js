@@ -8,8 +8,8 @@ const controller = new ReadingController();
 // Route tiếp nhận dữ liệu từ cảm biến IoT qua Hàng đợi thông điệp (UC-06 / UC-07)
 router.post('/ingest', (req, res) => controller.ingest(req, res));
 
-// Route giám sát trạng thái Hàng đợi thông điệp IoT (phục vụ kiểm thử & bảo vệ)
-router.get('/queue-status', (req, res) => controller.getQueueStatus(req, res));
+// Route giám sát trạng thái Hàng đợi thông điệp IoT (yêu cầu đăng nhập JWT)
+router.get('/queue-status', requireAuth, (req, res) => controller.getQueueStatus(req, res));
 
 // Route lấy số đo mới nhất
 router.get('/latest', requireAuth, (req, res) => controller.getLatest(req, res));
